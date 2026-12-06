@@ -181,6 +181,27 @@ function unchanged, so the index should carry no information in a model trained 
   often. Harness v5 (`topics/weight-relationships-v5.txt`) asks what produced the ordering and plans CPU-only
   follow-ups.
 
+### Result 7: Astra and CLC-sel are nearly the same edit (laptop CPU, weights only; 2026-12-07)
+
+`results_local/weights/edit_compare.py` and `ordering.py` (outputs `*.json`), on checkpoints fetched with
+`tools/fetch_checkpoints.py` (base and Astra hashes match the Kaggle manifest; CLC-sel at `094ec1d5`). Computed
+before harness v5 set any thresholds; judge against them when its report arrives.
+- **Same form:** both change only `down_proj` in layers 15 and 19, 64 columns each, and each change is exactly rank 1
+  (second singular value ≈ 0.001 vs 1.4–1.7). CLC-sel's columns are also low-index: 47/64 and 48/64 below 700.
+- **Same direction, mostly:** |cos(u_Astra, u_CLC-sel)| = 0.74 at layer 15 and 0.72 at layer 19 (random 1,024-d
+  directions: ~0.03). Within each edit, layer 15 vs 19: 0.85 (Astra), 0.86 (CLC-sel).
+- **Shared neurons:** 41/64 at layer 15 and 31/64 at layer 19, against 1.14 (uniform null) and 4.6 / 5.6 (null that
+  keeps CLC-sel's count per 128-index block); 0 of 10,000 index-matched draws reach the observed overlap.
+- **Weight geometry picks the neurons:** scoring each base `down_proj` column by |cos(u, w_j)|, one edit's direction
+  finds the other edit's 64 neurons with AUC 0.86–0.92 (0.82–0.89 within 128-index blocks, so index alone does not
+  explain it); each edit's own direction gives 0.92–0.97. CLC-sel chose its neurons by activation, so activation-chosen
+  loop neurons are also the ones whose output weights point along the loop direction.
+- **Ordering beyond MLP neurons:** MLP weight norms rise with neuron index mainly in layers 12–23 (Spearman +0.14 to
+  +0.57; mixed sign in layers 0–8). Residual dimensions are ordered too: `down_proj` row norms rise with dimension
+  index in all 24 layers (Spearman +0.35 to +0.75) and RMSNorm weights track it (|ρ| up to 0.57), but embedding
+  column norms do not (ρ = 0.01). The per-head numbers in `ordering.json` are not usable (split by the wrong head
+  count for fused q/k/v projections).
+
 ## Harness v4 (2026-12-06): plan for sessions 5–6 (provisional; Codex's round-2 draft failed a format check)
 
 `runs/research-2026-12-06T09-42-13-174Z-G61Gg7/report-provisional.md`. Agreed points:
