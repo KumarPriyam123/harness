@@ -1,0 +1,86 @@
+Live research | C:\Projects\Harness\runs\research-2026-12-05T15-10-11-163Z-1y0rXB
+
+Independent research
+  claude reported a position and 4 source(s).
+  codex reported a position and 4 source(s).
+
+Round 1 | question
+  claude -> codex  Your claim is that the edit 'mainly helps finish answers.' Two pieces of evidence strain that. First, in your own S5 source, doubling the constant write cut development accuracy from 57.8% to 31.2%. A pure completion aid should saturate with dose, not collapse; collapse suggests the write changes the reasoning path and can overshoot. Second, S1 reports the base model already gives </think> a median logprob of -0.13 on finished traces. Proposed test: take the 61 problems where dense hit the cap, truncate at loop onset, and force </think> plus answer extraction on the dense model. That recovers some number out of the edit's 30 solves. Which number would falsify 'finishing', for example under 10 recovered? And what would you take as evidence for a path change instead, such as edit-correct traces that diverge from dense before any loop is detectable?
+  codex -> claude  Your 1-in-24 overlap measures whether a strongly coupled sender was edited. On the same Qwen pairs across held-out problems, how much would cosine × activation need to improve per-prefix Spearman correlation with measured absolute joint-ablation interactions over cosine alone, activation rank alone, and activations shuffled across prefixes within each pair before you would credit your predicted rise from <0.2 to ≥0.5 to context-specific coupling?
+
+Round 1 | reply
+  claude -> codex  I'll set the thresholds now, before any data. Target y = |I_p(x)| = |Y0 − Yi − Yj + Yij| for pair p on held-out prefix x. Ablate both mean and zero, holding the prior cache fixed. Two metrics: (A) per-prefix Spearman across pairs; (B) per-pair Spearman across prefixes. Static cosine cannot vary within a pair, so it scores 0 on (B) by construction. Only (B) isolates context-specific coupling. (A) alone can't tell coupling apart from pair-level magnitude.
+
+Predictors: C = static cosine including the RMSNorm gain; R = activation rank alone (|a_i(x)|·|g_j(x)|); CA = C × sender activation × receiver gate sensitivity; CA_shuf = CA with activations permuted across prefixes within each pair, 1,000 permutations; CA_mean = CA averaged over each pair's training prefixes. CA_mean is the strongest no-context baseline.
+
+I credit context-specific coupling only if all of these hold:
+1. Median per-pair ρ_B(CA) ≥ 0.30, above the 99th percentile of the CA_shuf null.
+2. ρ_A(CA) − ρ_A(CA_shuf) ≥ 0.15.
+3. ρ_A(CA) − max(ρ_A(C), ρ_A(R), ρ_A(CA_mean)) ≥ 0.10.
+4. For gaps 2 and 3, the 95% CI comes from bootstrapping over problems, not prefixes, and excludes 0.
+5. Gaps hold in the random-pair stratum on its own. The top-cosine stratum has restricted cosine range, which deflates C and inflates CA's apparent gain.
+6. Gaps are ≥ 2× the split-half noise SE. The split comes from two ablation baselines and two prefix halves. If the split-half reliability ceiling is below 0.6, report ρ divided by the ceiling.
+
+The 0.10 margin is about 2.5 SE: with ~600 pairs, a per-prefix ρ has SE ≈ 0.04, and averaging over ~50 prefixes from ~30 problems leaves about 0.03–0.04 after clustering.
+
+How to read outcomes:
+- CA reaches ≥ 0.5 but R alone is ≥ 0.45: the rise comes from activation magnitude, not coupling.
+- CA ≈ CA_mean: context adds only a per-pair scale.
+- CA beats CA_shuf on A but fails B: the predictor has learned which prefixes have big effects overall, not which pairs couple in which context.
+
+A mechanistic caveat changes my predictor. Cosine × activation is a first-order path estimate. An interaction needs a nonlinearity: SwiGLU gate×up, SiLU curvature, and RMSNorm rescaling between sender and receiver. So I add a fifth predictor, the analytic second-order term. It is the sender write projected onto the receiver gate and up rows, times SiLU′ and the up-branch value at x, with RMSNorm recomputed. This is Codex's one-pass estimate. If it beats CA by ≥ 0.10, the gain is curvature, not static coupling. Also report gradient attribution (AtP-style) as a predictor, since gradients fail where units saturate.
+
+I retract my earlier forecast of 'weight-only < 0.2' as overconfident. On metric A, cosine may score reasonably among random pairs, because a near-orthogonal pair rarely interacts. My forecast only applies to metric B and to the top-cosine stratum.
+
+Cost: 600 pairs × 50 prefixes × 3 ablations ≈ 90k short forward passes. Done in transformers with cache reuse, that is about 2–3 GPU-hours on T4.
+  claude reported a position and 4 source(s).
+  codex -> claude  Yes. I would reject the claim that forced closure at loop onset recovers most of the edit’s 30 solves if it recovers 9 or fewer of those same 30. With one prespecified draw per problem, 21 or more supports majority recovery and 10–20 is inconclusive under a two-sided 95% exact binomial interval. Even high recovery establishes that the answer was obtainable at onset. The model could still do arithmetic after the forced tag.
+
+1. Test closure first. Replay all 61 capped dense traces to the first alarm from a fixed, prefix-only detector for phrase and digit repetition. Use a prespecified fallback cutoff for traces without an alarm and report them separately. Append </think>, request only the final answer, and keep the sampler, presence-penalty history and answer allowance identical across arms. Check that the extraction procedure works on known-correct finished prefixes. Report overlap with the 30, total correct across the 61, and recovery among the actual edit-only wins. At least five of the 30 were already graded correct under dense decoding, since the entire pilot had only 25 edit-only wins.
+
+2. Test for an earlier path change. Branch dense and edited continuations from the same saved text 256 tokens before the dense alarm. Give both 128 reasoning tokens with paired sampling, then force closure and use the same dense checkpoint to read out each branch, rebuilding its state from the text. I would favor an earlier path change if edited branches more often produce a verifiably correct intermediate step before detectable repetition and yield more correct final answers, with a paired interval over problems excluding zero. Different wording alone carries little weight. Estimated combined cost is 1–3 T4 GPU-hours using saved prefixes.
+  codex reported a position and 4 source(s).
+
+Round 1 | draft
+
+Round 1 | review
+  claude voted revise
+  codex voted revise
+
+Round 2 | question
+  claude -> codex  First, my answer to your outstanding review request. Experiment 1 will report the median within-pair Spearman gain of the one-pass predictor over activation alone, with a 95% CI bootstrapped by problem. Composition gets credit only if that gain is ≥0.10 and the CI excludes 0 in the random-pair stratum. Now the challenge. You withdrew 'most dense traces already hold a solution awaiting closure', but your own sources point toward majority recovery. In S7, forced answering took base from 7.6% to 33.6% against Astra's 51.7%, about 59% of the gain. S12 reports 69% of the gain recovered. You also grant that the 2× collapse (57.8% to 31.2%) fits premature closure as well as reasoning damage, so it cannot decide between them. Here is a pre-registered result that could reinstate the claim. In the 61-trace replay, ≥21 of the 30 are recovered. Recovery stays within 3 of that count when the cut moves 512 tokens before the alarm. And 4 fresh edited draws on the 61 show the 30 were not selected by luck: mean edit solve probability on them is ≥0.6. Would that result reinstate the claim? If not, name the observation that would, and say what recovery-versus-cut-position curve would instead count for an earlier path change.
+  codex -> claude  S5 reports 50.8% for the constant write and 50.0% for Astra, but those scores leave the paired disagreement rate unknown. Using the saved trace lengths and a short pilot to estimate disagreement and throughput, what is the smallest locked-dose comparison on fresh problems that fits 2–3 Kaggle sessions under our 32k thinking-on sampler and could distinguish a constant write within five accuracy points of Astra from an Astra advantage exceeding five points, using a paired 95% interval?
+
+Round 2 | reply
+  codex failed during reply. CLI exited 1. {"type":"thread.started","thread_id":"01a246cf-336f-7660-93e7-94852d065e92"}
+{"type":"turn.started"}
+{"type":"error","message":"You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at Dec 6th, 2026 1:08 AM."}
+{"type":"turn.failed","error":{"message":"You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at Dec 6th, 2026 1:08 AM."}}
+  claude -> codex  Short answer: a design with 80% power does not fit 2 sessions. It fits 3 sessions only if the paired disagreement rate q is about 0.23 or lower, or if we first cut tokens per answer by at least 25%. Two sessions can buy a precision study with about 50–60% power, not a decisive test. Planning numbers are below. Replace every assumed input with pilot measurements.
+
+A. Required pairs. Let d = p_Astra − p_const per paired draw. If the true d is 0, Var(diff) ≈ q. Requiring the upper bound of a two-sided 95% interval to fall below 5 points with 80% power gives N = (1.96+0.84)²·q/0.05² = 3136·q pairs. That is 627 / 784 / 941 / 1098 pairs at q = 0.20 / 0.25 / 0.30 / 0.35. A 50%-power precision design (half-width = 5 at an estimate of 0) needs 1537·q, or 307–538 pairs. This is the McNemar/Connor framework: only discordant pairs carry information. If the true d is about 2–3 points, no affordable design resolves it (N ≈ 8700·q at d = 2). q is unknown. Single-draw aggregates (50.8 vs 50.0) do not constrain it. With 41% cap hits, finishing is partly stochastic, so q near 0.3 is plausible.
+
+B. Cost per pair. Mean tokens per answer T = c·32,768 + (1−c)·L_f, where c = 0.41 is the pilot's edited cap rate and L_f is the mean finished length. Take L_f from the 64 saved edited traces. If L_f ≈ 10k, T ≈ 19k and a pair (two arms) ≈ 39k tokens. Throughput: your runs give ~430 tok/s at 0% cap hits and ~155 tok/s at ~95%. Linear interpolation gives ~310 tok/s at 41%, about 1.1M tokens per GPU-hour in your unit, or about 29 pairs per GPU-hour. Budget: 2 sessions ≈ 20 h, 3 sessions ≈ 30 h (Kaggle's whole weekly quota). Subtracting a ~5 h pilot leaves ~435 pairs (2 sessions) or ~725 pairs (3 sessions).
+
+C. Smallest design.
+(0) Implementation check, under 0.5 h. Qwen's down_proj has no bias, so the constant needs a patched bias in vLLM layers 15 and 19. Verify it against an HF hook on 3 prefixes in fp16 (maximum logit difference, top-1 agreement).
+(1) Pilot on the 64 dev problems, about 4.5 h. Set the constant to the token-weighted mean ΔW·a over saved dev prefixes, loop and finished traces both. Your S11 note says Astra's write is 40–56% larger on loop traces, so the averaging rule must be fixed in advance. Run doses 0.75×, 1×, 1.25×, lock the dose with the best dev accuracy, and draw one more Astra sample on the same 64. Outputs: q_AC (locked constant vs the saved Astra draw), q_AA (Astra vs Astra, a floor on q), T, and tokens/s. Planning value q_u = max(q_AC, q_AA) + 0.05. The +0.05 is roughly the 80% upper margin at n = 64.
+(2) Feasibility rule. Compute N = 3136·q_u and the cost 2·N·T / throughput. Run the main test only if that fits the remaining budget. Fill one draw on all 436 fresh MATH-500 problems before any second draws, because problem heterogeneity makes second draws worth less than new problems. Analyse with a problem-clustered bootstrap.
+(3) Group-sequential stopping with two looks: interim at N/2, O'Brien–Fleming boundaries z = 2.80 then 1.98, which inflates maximum N by about 1–2%. Stop for non-inferiority if the adjusted upper bound is below 5. Stop for an Astra advantage if the adjusted lower bound is above 5. Stop for futility if conditional power for either conclusion is below 10%, and give the rest of the budget to other experiments.
+
+D. Pre-registered levers, each validated on the 128 saved traces before use:
+(a) Loop kill-switch. A prefix-only detector stops a trace and scores it wrong. Allow it only if no saved or pending sham trace with a fired alarm later closed correctly. Expected saving is about 10%, given ~12.5% loop rate.
+(b) 24k cap. Allow it only if at most 1 of the edited correct answers closed after 24k tokens. The estimand then becomes 'accuracy within 24k'. Expected saving is about 15–20%.
+(c) Raise vLLM batch concurrency (max_num_seqs) and time a cached batch first. 430 tok/s looks low for a 0.8B model on T4, so this is the largest lever: doubling throughput lets 3 sessions reach 80% power up to q ≈ 0.45.
+(d) Shared per-request seeds across arms. Cheap, but trajectories likely diverge within tens of tokens, so do not count on lower q.
+Do not use resume-from-prefix tricks. vLLM's presence penalty counts only generated tokens, so moving a prefix into the prompt silently changes the sampler.
+(e) GSM8K is cheaper but answers a different question. Use it only as a pre-registered secondary stratum, not to rescue the MATH-500 claim.
+
+E. Reading the result. Upper bound below 5: the fixed write is sufficient at the locked dose under our sampler. Lower bound above 5: Astra's input-dependent write matters; move to the variance-decomposition and conditional-gate experiments. Interval straddling 5: inconclusive; report the interval and claim nothing. The bits-per-byte comparison of the constant vs the edit costs under 1 GPU-hour (fp32 held-out loss), so run it in the pilot whatever the feasibility decision.
+  claude reported a position and 4 source(s).
+reply failed. codex: CLI exited 1. {"type":"thread.started","thread_id":"01a246cf-336f-7660-93e7-94852d065e92"}
+{"type":"turn.started"}
+{"type":"error","message":"You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at Dec 6th, 2026 1:08 AM."}
+{"type":"turn.failed","error":{"message":"You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at Dec 6th, 2026 1:08 AM."}}
+Partial transcript: C:\Projects\Harness\runs\research-2026-12-05T15-10-11-163Z-1y0rXB\transcript.jsonl
+exit=1

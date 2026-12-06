@@ -1,0 +1,134 @@
+{
+  "base": "https://huggingface.co/Qwen/Qwen3.5-0.8B/resolve/2fc06364715b967f1860aea9cf38778875588b17/model.safetensors-00001-of-00001.safetensors",
+  "edited": "https://huggingface.co/RikiyaT/Qwen3.5-0.8B-weight-space-programming/resolve/d1671a178705bcab7644806d23c535517f35723b/model.safetensors-00001-of-00001.safetensors",
+  "edit_metadata": "https://raw.githubusercontent.com/ianbruton/weight-space-programming-followup/2577e1a801f07f16a4ba1fd65042df72abe661fc/docs/data/part1/bytes.json",
+  "tensor_sha256": {
+    "base:model.language_model.layers.15.mlp.down_proj.weight": "ef60d2c687bab19464dca9c8bfd7777e46ad226df0c9e25643b0bab04b5a1cca",
+    "edited:model.language_model.layers.15.mlp.down_proj.weight": "82e2d733ea64feaeb4af93a1e065641d3df98b494a8b7576ef2f52e90fe2ee53",
+    "base:model.language_model.layers.19.mlp.gate_proj.weight": "118bfa194557dc70eb6663356fad68adcc98c4a7e4cad9203576e7b6d59f2ec4",
+    "base:model.language_model.layers.19.mlp.up_proj.weight": "f731d77e73d6ba23b6ab5c938f79995f380ea23381a72eb3e01dd015023a51ba"
+  },
+  "pair_2_to_95": {
+    "gate_proj": {
+      "original": {
+        "cosine": 0.678737,
+        "absolute_rank_among_3584_receivers": 1,
+        "dot_with_raw_receiver": 0.074094
+      },
+      "edited": {
+        "cosine": 0.650895,
+        "absolute_rank_among_3584_receivers": 1,
+        "dot_with_raw_receiver": 0.072847
+      },
+      "change_only": {
+        "cosine": -0.040779,
+        "absolute_rank_among_3584_receivers": 373,
+        "dot_with_raw_receiver": -0.001247
+      }
+    },
+    "up_proj": {
+      "original": {
+        "cosine": 0.311721,
+        "absolute_rank_among_3584_receivers": 2,
+        "dot_with_raw_receiver": 0.030181
+      },
+      "edited": {
+        "cosine": 0.297127,
+        "absolute_rank_among_3584_receivers": 2,
+        "dot_with_raw_receiver": 0.029494
+      },
+      "change_only": {
+        "cosine": -0.025346,
+        "absolute_rank_among_3584_receivers": 984,
+        "dot_with_raw_receiver": -0.000687
+      }
+    }
+  },
+  "pairs_per_projection": 4096,
+  "top_by_absolute_cosine": {
+    "gate_proj": [
+      {
+        "sender_L15": 2,
+        "receiver_L19": 95,
+        "signed_cosine": 0.678737,
+        "top_contributing_residual_coordinate": 807,
+        "cosine_excluding_top_1_coordinates": 0.640477,
+        "cosine_excluding_top_5_coordinates": 0.500352
+      },
+      {
+        "sender_L15": 505,
+        "receiver_L19": 343,
+        "signed_cosine": -0.451265,
+        "top_contributing_residual_coordinate": 3,
+        "cosine_excluding_top_1_coordinates": -0.442728,
+        "cosine_excluding_top_5_coordinates": -0.417686
+      },
+      {
+        "sender_L15": 1047,
+        "receiver_L19": 161,
+        "signed_cosine": 0.399757,
+        "top_contributing_residual_coordinate": 96,
+        "cosine_excluding_top_1_coordinates": 0.390492,
+        "cosine_excluding_top_5_coordinates": 0.369002
+      },
+      {
+        "sender_L15": 1047,
+        "receiver_L19": 1,
+        "signed_cosine": 0.398223,
+        "top_contributing_residual_coordinate": 96,
+        "cosine_excluding_top_1_coordinates": 0.388372,
+        "cosine_excluding_top_5_coordinates": 0.366041
+      },
+      {
+        "sender_L15": 1184,
+        "receiver_L19": 161,
+        "signed_cosine": -0.341723,
+        "top_contributing_residual_coordinate": 96,
+        "cosine_excluding_top_1_coordinates": -0.333399,
+        "cosine_excluding_top_5_coordinates": -0.311701
+      }
+    ],
+    "up_proj": [
+      {
+        "sender_L15": 156,
+        "receiver_L19": 246,
+        "signed_cosine": 0.39519,
+        "top_contributing_residual_coordinate": 219,
+        "cosine_excluding_top_1_coordinates": 0.391192,
+        "cosine_excluding_top_5_coordinates": 0.375694
+      },
+      {
+        "sender_L15": 3003,
+        "receiver_L19": 343,
+        "signed_cosine": 0.354246,
+        "top_contributing_residual_coordinate": 360,
+        "cosine_excluding_top_1_coordinates": 0.345099,
+        "cosine_excluding_top_5_coordinates": 0.324112
+      },
+      {
+        "sender_L15": 2,
+        "receiver_L19": 95,
+        "signed_cosine": 0.311721,
+        "top_contributing_residual_coordinate": 807,
+        "cosine_excluding_top_1_coordinates": 0.27941,
+        "cosine_excluding_top_5_coordinates": 0.158176
+      },
+      {
+        "sender_L15": 1481,
+        "receiver_L19": 246,
+        "signed_cosine": 0.31112,
+        "top_contributing_residual_coordinate": 577,
+        "cosine_excluding_top_1_coordinates": 0.303347,
+        "cosine_excluding_top_5_coordinates": 0.294762
+      },
+      {
+        "sender_L15": 1047,
+        "receiver_L19": 36,
+        "signed_cosine": 0.301231,
+        "top_contributing_residual_coordinate": 363,
+        "cosine_excluding_top_1_coordinates": 0.29491,
+        "cosine_excluding_top_5_coordinates": 0.274765
+      }
+    ]
+  }
+}

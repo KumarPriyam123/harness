@@ -1,0 +1,21 @@
+node_modules/
+.harness-tools/
+.env
+.env.*
+
+# Downloaded checkpoints (5 GB; refetch with tools/fetch_checkpoints.py) and other weights
+models/
+*.safetensors
+*.pt
+*.bin
+
+# Build artifacts and caches
+pilot_kaggle.zip
+__pycache__/
+*.pyc
+
+# Regenerable inputs (large)
+results_local/**/data/
+
+# Harness scratch folders (transcripts and reports are kept)
+runs/*/work/

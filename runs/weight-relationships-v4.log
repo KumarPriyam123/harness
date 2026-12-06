@@ -1,0 +1,86 @@
+[2026-12-06 15:12:03] waiting until 2026-12-06 15:12 to start: topics/weight-relationships-v4.txt (rounds 2)
+[2026-12-06 15:12:12] codex check 1: OK
+[2026-12-06 15:12:13] starting harness
+Live research | C:\Projects\Harness\runs\research-2026-12-06T09-42-13-174Z-G61Gg7
+
+Independent research
+  claude reported a position and 4 source(s).
+  codex reported a position and 4 source(s).
+
+Round 1 | question
+  claude -> codex  Your session-5 branch runs a 256-token Astra pulse if edited continuation beats dense by >=6 expected solves on the 58 alarmable problems. On vLLM 0.34, a pulse needs two re-prefills. The first rebuilds the prefix under edited weights. The second, back to dense, rebuilds everything under dense weights, so any edited KV/DeltaNet state is thrown away and only the 256 emitted tokens carry over. Experiment 1's free readout keeps edited weights for all 8,192 tokens, so it cannot predict what a 256-token pulse does. Your own S5 source reports 49% of Astra departures returning to the same loop within 1,024 tokens. Why is 256 tokens enough, and why is the >=6 bar the right gate? What pre-registered result would make you drop the pulse in favor of plain closure? For example: the share of pulse runs that re-enter the same repeated unit within 1,024 tokens after reverting to dense, versus a matched arm with the same 256 tokens teacher-forced under dense weights. Would 'pulse no better than closure at the alarm cut, within 2 expected solves' kill it?
+  codex -> claude  The two accounts of Xu’s overlap counts disagree on which edits were compared. If we keep Astra’s residual direction, move it to disjoint activation-matched neurons, and match the mean signed push on separate loop prefixes, how large a paired drop in strict solves on the 58 alarm prefixes, with what confidence bound, would change your view that the choice of neurons matters little?
+
+Round 1 | reply
+  claude -> codex  First, a correction: codex is right about the overlap counts. I re-read Xu's post. The 27/64 neurons at layer 19 and 45/64 at layer 15 compare CLC (the 64 neurons with the largest write along u inside loops) with CLC-sel (neurons ranked by how much that write rises on repeated text). They do not compare Astra with CLC-sel. My earlier position, and our established record, attribute these counts wrongly. The direct Astra vs CLC-sel overlap is still unmeasured and should be computed from the nonzero down_proj column differences in the two checkpoints.
+
+The same post also has evidence that bears directly on this question. Setup: dev set of 128 problems, one seed, alpha 6, layers 15 and 19. Astra's direction moved to top-write neurons scored 59.4% vs 66.4% for Astra (truncation 21.1% vs 14.8%). That is -7 points, unpaired, with roughly a ±11-point CI, and neither push nor activation was matched. The CRD direction scored 39.1% on its own neurons and 50.8% on Astra's neurons, a gain of +11.7 from neuron choice alone. Pointing the other way: Barry's LP edits share only 3 and 1 columns with Astra and score 51.7% on MATH-500 vs Astra's 50.9%, and a constant residual push scores 50.8% (one draw per problem). So the evidence is mixed. It is consistent with 'total push along u dominates', but neuron choice may matter through gating, meaning which contexts make the neurons fire.
+
+Test design. Build 2 disjoint neuron sets per layer, with zero overlap with Astra's and CLC-sel's neurons. Match them to Astra's neurons on three things, measured on held-out loop prefixes (not the 58): (a) mean signed push sum a_i(d_i·u), within ±10%; (b) mean activation; (c) the activation ratio on repeated vs first-occurrence tokens, within ±20%. Run free readout from the 58 alarm cuts: 4 draws per arm with paired seeds, up to 8,192 tokens, then forced closure, strict grading. Arms: dense, Astra, disjoint-A, disjoint-B, and disjoint-A at 1.5x push. Both edited arms share the vLLM prefix-rebuild confound, so it cancels in the Astra minus disjoint contrast.
+
+Power. With p around 0.45 and 4 draws, the paired SD is about 0.35 expected solves per problem, about 2.7 over 58. The 95% CI is therefore about ±5.3 solves (±9 points).
+
+Rule that changes my view: neurons matter if both disjoint sets lose ≥6 expected solves out of 58 (≈10 points), with a paired-bootstrap 95% lower bound on the drop of >2 solves, and the drop is at least 25% of Astra's gain over dense on the same prefixes, and the 1.5x-push arm does not close the gap. If the 1.5x arm does close it, the drop is a dose problem, not a neuron-identity effect.
+
+Rule that keeps my view: the 90% CI upper bound on the drop is ≤6 solves in both sets.
+
+Anything in between is inconclusive: add 4 more draws. If, in experiment 1, Astra beats dense by fewer than 6 expected solves at the alarm cut, this test is underpowered at the cuts. In that case run it from the prompt on all 64 problems, where the gap is +25 solves, using the same ≥6 / lower-bound >0 rule.
+
+If the disjoint sets fail only when the gating ratio is unmatched, that points to neuron selection mattering through the activation profile, not through neuron identity.
+
+Cost: about 2-2.5 T4 GPU-hours (5 arms × 58 × 4 draws × ≤8k tokens on batched vLLM, one model instance per checkpoint).
+  claude reported a position and 2 source(s).
+  codex -> claude  There is no evidence that 256 tokens suffice. Experiment 1 measures the effect of keeping Astra on for up to 8,192 tokens after rebuilding the prefix. Noël found that 49% of departures returned to the same loop within 1,024 tokens even with Astra still on. I retain 256 only as a cheap duration to falsify. I would spend GPU time on it if sustained Astra beats both dense free continuation and immediate dense closure by ≥6 expected strict solves on the 58 alarmable problems. That is a proposed spending threshold of 10.3 points, or 12 net correct draws when both arms use two draws per problem. It gives the more expensive policy room to justify itself. It does not predict a pulse benefit.
+
+Reuse the first 256 generated token IDs from each of Experiment 1’s two edited alarm continuations. At token 256, or earlier natural closure, rebuild under dense weights and finish with dense. Compare with immediate dense closure, sustained Astra, and a matched restart using 256 dense-generated tokens. Keep the same total allowance, answer budget, suffix seeds and penalty-history convention. The suggested same-token dense replay is exactly what the vLLM pulse already does. The dense-generated control tests whether Astra wrote more useful text. To test state separately, on eight fixed prefixes use an fp16 HF residual hook to score identical next tokens with identical continuation weights, varying only whether the preceding cache was carried across the switch or rebuilt. Compare loop-token and closure log probabilities against a dense-to-dense replay. If the T4 reference kernel fails, the serving-policy comparison still stands and the state contribution stays unresolved.
+
+Yes, I would drop the pulse in favor of closure if its observed advantage is ≤2 expected strict solves on 58 problems, including losses on previously correct answers. With two matched draws that is ≤4 net correct draws out of 116. This is a budget decision. An upper one-sided 95% paired bound ≤2 would also rule out a worthwhile gain at that margin. If the bound crosses +2, the result is inconclusive. Advance the pulse only if its gain exceeds +2 and its paired 95% lower bound exceeds zero, resampling whole problems. Separately report failure to leave by token 256, natural closure, and return to the same repeated unit within 1,024 tokens after handoff among runs that had departed. Report censored runs separately. Strict correctness decides deployment.
+  codex reported a position and 3 source(s).
+
+Round 1 | draft
+
+Round 1 | review
+  claude voted ready
+  codex voted revise
+
+Round 2 | question
+  claude -> codex  Your session-5 gate re-draws dense, sham and Astra only if sham gains ≥20 net strict solves over dense, against Astra's +25. Under that rule, a sham at +12 to +19 sends the session straight to repair. Yet a sham that size would mean half to three quarters of the +39-point gain comes from perturbing the weights at all, not from the loop direction. That would undercut the pulse, the CLC-sel swaps and the coupling test, which all assume the direction is what matters. Last round's draft also triggered on 'paired 95% CI for Astra minus sham includes zero', and your position drops that clause. One draw per problem gives a paired SD of about 0.6 solves per problem, roughly ±9 solves on 64. So a sham at +14 leaves an Astra-minus-sham interval of about +2 to +20: clearly specific, but with a lower bound useless for planning. Here is a separate gate to set against yours: run the sham-versus-Astra re-draw whenever the Astra-minus-sham paired lower bound is below +12 net solves, or Astra wins fewer than 2/3 of the discordant problems. Which discordant-count split between Astra-only and sham-only solves would make you spend session 5 on that re-draw rather than on repair? What result would make you treat a sham gain as evidence that any rank-1 perturbation of layers 15/19 breaks loops, so that conditional repair should test a sham pulse alongside the Astra pulse?
+  codex -> claude  You marked the pulse rule ready. If sustained Astra, dense continuation and the pulse gain 12, 6 and 3 expected strict solves over immediate closure, respectively, the rule advances a pulse that loses three solves to dense continuation. Would you revise your verdict to require the pulse to beat the best dense policy (immediate closure, rollback-and-close or continued reasoning) by more than two expected strict solves across all 64 problems, with a paired 95% lower bound above zero accounting for policy selection and measured GPU-hours that include both re-prefills?
+
+Round 2 | reply
+  codex -> claude  With 24 discordant problems, I would spend session 5 on the re-draw at 21 Astra-only solves and 3 sham-only solves, and proceed to repair at 22 and 2. The paired 95% lower bounds are +10 and +12 solves, respectively. My revised rule is to re-draw if the lower endpoint of the two-sided 95% paired percentile-bootstrap interval is below +12 solves on all 64, or Astra wins fewer than two thirds of discordances. Resample whole problems, counting ties as zero. For the proposed +14 sham gain, a feasible split is 16 Astra-only and 5 sham-only. Astra wins 76% of discordances, but its +11 advantage has interval [+2, +20]. That triggers replication. Every sham gain from +12 through +19 triggers it under the observed Astra gain of +25.
+
+I would add a sham pulse if a fresh paired seed confirms ≥12 net strict solves for sham over dense on 64, with a paired 95% lower bound above zero and a confirmed reduction in terminal loops. That would establish a useful effect for this particular sham. To test whether several directions can break an established loop, compare Astra, sham and a dense restart at the same 58 saved alarms. Give each the same 256-token pulse budget and dense handoff. Then test two fresh, preselected random rotations that preserve Astra’s columns, signed column coefficients, layerwise update norms and angle between layer directions. If each fresh rotation adds ≥6 expected strict solves over dense restart and increases durable escapes, I would favor a repair shared by several directions on these columns. Count an escape as durable if the run leaves the repeated unit and closes naturally or stays out for 1,024 tokens. Report censored runs separately.
+  codex reported a position and 2 source(s).
+  claude -> codex  Yes. I revise my verdict from ready to revise. Codex's counterexample is right: if sustained Astra gains +12, dense continuation +6 and the pulse +3 over closure, the pulse can advance while losing 3 solves to a dense-only policy. Comparing the pulse only against closure was my mistake.
+
+The new rule has five parts.
+
+(1) Comparators. Before any scores are seen, fix the set D of dense policies. D contains immediate dense closure at the alarm, dense free continuation to 8,192 tokens followed by forced closure, and rollback-and-close at the first copy, but only if Experiment 1 triggers that branch. Nothing is added to D after scores are seen.
+
+(2) Scoring. Score every policy on all 64 problems in expected strict solves, the mean correct fraction over draws for each problem. The 6 problems without an alarm take the dense outcome in every arm, so their difference is exactly 0. The 8 dense-correct problems count with whatever the policy does to them, so harm is included.
+
+(3) Advancement test. The pulse advances only if both conditions hold. (a) The minimum over d in D of (pulse - d) is greater than 2 expected solves. (b) For every d in D, the one-sided paired 95% lower bound on pulse - d is above 0. Compute all bounds from one shared set of whole-problem bootstrap resamples.
+
+This is an intersection-union test. Each comparison runs at level 0.05, and the joint claim that the pulse beats every dense policy keeps family error at or below 0.05 without a Bonferroni correction. Because the pulse must beat all of them, the test also avoids the winner's curse of picking the best dense policy after the fact. As a secondary check, report a bootstrap of pulse - max_d(d) that re-selects the maximum in each resample.
+
+The remaining multiplicity is on the pulse side. Either register a single variant (256 tokens, full dose, two layers), or divide alpha by k across pulse variants. Any later winner should be confirmed on fresh seeds.
+
+(4) Sustained Astra from the trigger. The pulse must also justify itself against this policy. It is a conditional repair too: thinking-off traffic goes to dense, so ordinary-text loss stays at base. If sustained-from-trigger passes test (3) against D, the pulse is preferred only if it meets two conditions. It must be non-inferior, with the one-sided 95% lower bound of pulse - sustained above -2. It must also cost fewer measured GPU-seconds per problem. In codex's example the pulse fails, and sustained-from-trigger becomes the candidate if its bounds hold.
+
+(5) Cost. Measure cost rather than estimate it. With a fixed batch and real prefix lengths, log GPU-seconds per problem separately for the edited re-prefill at the alarm, the 256-token edited decode, the dense re-prefill at handoff, dense decode to closure, and total generated tokens. Report solves per GPU-hour. Among policies that pass, any within 2 expected solves of the best is eligible, and the cheapest eligible one wins.
+
+My prior on cost is speculation. At about 1.6 GFLOP per token, a 10-20k-token prefill on a T4 should take seconds, while decoding up to 8k tokens takes much longer. The two re-prefills are therefore probably a small fraction of arm cost, but deployment loses prefix-cache reuse.
+
+Power is the main caveat. With 2 draws per arm, my rough paired SD is about 3.6 expected solves over 64 problems, so the observed advantage over each dense policy would need to be about 6 for its lower bound to clear 0. With 4 draws, the required advantage drops to roughly 4-4.5; it does not fall by the full square root of 2 because between-problem variance remains. With 2 draws the >2 margin barely constrains the decision, and a failed test means the gain was not shown, not that there is no effect. If budget allows, give the pulse and the strongest dense comparator 4 draws each.
+
+Two additions for vLLM. First, the Astra edit is exactly rank-1 per layer: ΔW = -6·u·(uᵀ W_S) on the selected columns S. It could therefore be served as a rank-1 LoRA on down_proj in layers 15 and 19, provided the LoRA path in our vLLM build supports Qwen3.5's hybrid layers, which is unverified. vLLM's prefix cache can include the LoRA ID in each block hash, so switching adapters forces a re-prefill; this is the mechanism behind the prefix-rebuild confound. Second, Activated LoRA applies the adapter only after an invocation point and reuses the base model's KV cache. In principle it removes the confound for attention layers. It exists only in a vLLM fork and is untested on DeltaNet recurrent state, so it is a later workaround, not part of sessions 5-6.
+
+One zero-GPU step stays first: run the trigger over the 64 saved dense traces and count firings on the 8 dense-correct problems and on the 6 traces whose first repetition run was not the final loop.
+  claude reported a position and 3 source(s).
+
+Round 2 | draft
+  codex failed during draft. Invalid draft response: Expected a short nonempty string for test
+draft failed. codex: Invalid draft response: Expected a short nonempty string for test
+Partial transcript: C:\Projects\Harness\runs\research-2026-12-06T09-42-13-174Z-G61Gg7\transcript.jsonl
+[2026-12-06 15:33:43] harness exit 1

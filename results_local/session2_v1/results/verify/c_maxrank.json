@@ -1,0 +1,12 @@
+{
+ "arm": "c_maxrank",
+ "reference": "dense",
+ "prefixes_compared": 64,
+ "prefixes_skipped_tokenization_differs": 0,
+ "max_abs_logit_diff": 9.34600830078125e-05,
+ "tol": 0.001,
+ "passed": true,
+ "reloaded_text_params": 695769920,
+ "manifest_text_params": 695769920,
+ "param_count_matches": true
+}

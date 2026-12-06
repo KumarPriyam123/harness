@@ -1,0 +1,11 @@
+# Python 3.10+ on Linux with a CUDA GPU (Kaggle T4 x2 works for the pilot sizes in README.md).
+# vLLM must support the Qwen3.5 architecture (qwen3_5); install the latest release.
+vllm
+transformers>=5.0
+torch
+safetensors
+tokenizers
+huggingface_hub
+datasets
+numpy
+math-verify

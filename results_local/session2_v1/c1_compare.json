@@ -1,0 +1,92 @@
+{
+ "c1": {
+  "dense": {
+   "n": 64,
+   "acc": 0.125,
+   "cap_hit": 0.9531,
+   "loop_end": 0.875,
+   "thinking_closed": 0.0469,
+   "has_boxed": 0.1406,
+   "tokens_mean": 31503,
+   "tokens_median": 32768,
+   "finished": 3,
+   "acc_when_finished": 1.0
+  },
+  "dense_edit": {
+   "n": 64,
+   "acc": 0.5156,
+   "cap_hit": 0.4062,
+   "loop_end": 0.125,
+   "thinking_closed": 0.7031,
+   "has_boxed": 0.5312,
+   "tokens_mean": 24252,
+   "tokens_median": 28945,
+   "finished": 38,
+   "acc_when_finished": 0.7632
+  }
+ },
+ "c1_paired": {
+  "edit_minus_dense_pts": 39.06,
+  "ci95_pts": [
+   26.56,
+   51.56
+  ],
+  "both_correct": 8,
+  "only_dense": 0,
+  "only_edit": 25,
+  "neither": 31,
+  "mcnemar_exact_p": 5.960464477539063e-08
+ },
+ "c1_split": {
+  "dense_capped_items": 61,
+  "dense_capped_edit_finished": 36,
+  "dense_capped_edit_correct": 30,
+  "dense_capped_dense_correct": 5,
+  "dense_finished_items": 3,
+  "dense_finished_dense_correct": 3,
+  "dense_finished_edit_correct": 3,
+  "edit_capped_but_dense_finished": 1,
+  "edit_capped_items": 26,
+  "edit_capped_correct": 4
+ },
+ "c3_same_items_session1": {
+  "dense": {
+   "draws": 128,
+   "acc": 0.3828,
+   "cap_hit": 0.0,
+   "tokens_mean": 10360
+  },
+  "dense_edit": {
+   "draws": 128,
+   "acc": 0.3906,
+   "cap_hit": 0.0078,
+   "tokens_mean": 9334
+  }
+ },
+ "nll": {
+  "math_prose": {
+   "dense_bpb": 0.64056,
+   "edit_bpb": 0.6443,
+   "rel_change_pct": 0.584,
+   "docs": 200,
+   "docs_edit_worse": 140,
+   "mean_diff_nats_per_byte": 0.00201,
+   "ci95": [
+    0.0013,
+    0.00272
+   ]
+  },
+  "prose": {
+   "dense_bpb": 1.08085,
+   "edit_bpb": 1.08543,
+   "rel_change_pct": 0.424,
+   "docs": 300,
+   "docs_edit_worse": 245,
+   "mean_diff_nats_per_byte": 0.00317,
+   "ci95": [
+    0.00279,
+    0.00356
+   ]
+  }
+ }
+}

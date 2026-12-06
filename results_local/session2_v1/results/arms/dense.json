@@ -1,0 +1,39 @@
+{
+ "name": "dense",
+ "base": "/tmp/pilot/base",
+ "edit": "none",
+ "mask": null,
+ "vocab_rows": null,
+ "params_before": {
+  "text_params": 752393024,
+  "text_params_excl_embedding": 498113344,
+  "embedding_params": 254279680,
+  "mlp_params": 264241152,
+  "all_params_incl_vision": 873438784,
+  "text_stored_bytes": 1504791232,
+  "intermediate_size": 3584,
+  "vocab_rows": 248320,
+  "tie_word_embeddings": true,
+  "has_lm_head_key": false,
+  "mtp_tensors": 15
+ },
+ "params_after": {
+  "text_params": 752393024,
+  "text_params_excl_embedding": 498113344,
+  "embedding_params": 254279680,
+  "mlp_params": 264241152,
+  "all_params_incl_vision": 852985920,
+  "text_stored_bytes": 1504791232,
+  "intermediate_size": 3584,
+  "vocab_rows": 248320,
+  "tie_word_embeddings": true,
+  "has_lm_head_key": false,
+  "mtp_tensors": 0
+ },
+ "removed": {
+  "text_params": 0,
+  "text_params_frac": 0.0,
+  "text_params_excl_embedding": 0,
+  "text_stored_bytes": 0
+ }
+}

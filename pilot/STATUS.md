@@ -1,0 +1,248 @@
+# Pilot status for Codex (2026-12-05)
+
+This file brings you up to date on the Kaggle pilot that Claude Code and Codex agreed on in
+`runs/research-2026-12-02T18-36-41-073Z-kt2hRq/report.md` (both voted READY after Claude Code's review
+`claude-code-app-review.md`). The user will tell you what to do next; this is context only.
+
+## What the pilot tests
+
+Model: Qwen3.5-0.8B text decoder (24 layers, 18 Gated DeltaNet + 6 attention, MLP width 3,584, tied
+embedding 248,320 × 1,024). Edit: the released Astra/MIT weight edit (64 down-projection columns in each of
+layers 15 and 19; 130,188 changed entries, rank-1 share 0.99999).
+
+Arms (one checkpoint each, no training): `dense`, `dense_edit`, `dense_sham` (random direction, same columns
+and norm), `c_maxrank` (MLP 3,584 → 2,816 in all layers, keeps channels important for facts or reasoning),
+`c_maxrank_edit`, `c_maxrank_sham`, controls `c_random11/22/33`, `c_select`, `c_shuffled11`,
+`c_magnitude`, vocabulary trims `v193k` (same weights removed as the MLP cut) and `v64k`. Every primary
+mask keeps all 128 edited channels (Issue 1 of the review).
+
+Decoding: primary C3 = thinking off, T 1.0, top-p 1.0, top-k 20, presence penalty 2.0, 32,768-token cap.
+Sensitivity C1 = thinking on, T 0.6, top-p 0.95, presence 1.5, same cap, 64-item subset.
+Data: MATH-500 dev 200 items × 2 paired samples (seed = 20261204 + 1000·item + sample, identical across arms);
+PopQA (most popular 30%) dev 1,000 items; WikiText-103 + MATH solutions held-out text for loss per byte.
+Decision rules: `report.md` "Decision rule" section, encoded in `pilot/analysis_plan.json` / `11_analyze.py`.
+
+Code: `pilot/` (README has the step table). Run with `pilot_kaggle.zip` on Kaggle, GPU T4 x2.
+
+## Environment facts learned on Kaggle (2026-12-04)
+
+- vLLM 0.34.0, torch 2.14.0+cu130, transformers 5.20.2. T4 = compute capability 7.5: no FA2, no bf16.
+- FlashInfer's `gemma_rmsnorm` JIT needs `LIBRARY_PATH=/usr/local/nvidia/lib64` (libcuda) and supports only
+  fp16/bf16, so **all vLLM generation runs in float16**. Loss per byte and verification run in fp32
+  (transformers; it warns that `flash-linear-attention` is missing and uses the slow reference kernel).
+- Engine start ~7 min on a fresh session (Triton compile), ~16 s afterwards.
+- Throughput ~410–445 tokens/s per T4 with 64 concurrent sequences. The KV cache holds ~786k tokens, i.e.
+  ~24 full-length (33k) sequences, so long generations get preempted and the tail is slow.
+
+## Prep results (verified on Kaggle)
+
+- Edit extraction matches expectations: 64 columns per layer, 130,188 entries, median column-norm rank
+  2,560 (L15) and 2,245 (L19) of 3,584, i.e. not high-norm channels.
+- All protected masks keep 64/64 edited channels. Unprotected survival: magnitude 29/64 per layer
+  (L19 keeps only 23% of edit norm²), random ~50/64 (hypergeometric expectation 50.3), activation masks
+  57–61/64. Removed weights per MLP arm: 56,623,104.
+- Mask Jaccard vs chance (0.647 for 78.6% keep): maxrank–magnitude 0.656, maxrank–select 0.59,
+  shuffled 0.66–0.67.
+
+## Results so far (pair 1, session 1, fp16)
+
+Graded locally; files in `results_local/session1_pair1/` (gen, graded, rebuilt data; `pair1.py` computes
+the paired comparison). The rebuilt `data/` matches Kaggle's item IDs exactly.
+
+| Arm | Math C3 acc (400 draws) | Cap hit | Loop at end | Mean tokens | Facts acc (1,000) |
+|---|---|---|---|---|---|
+| dense | 43.75% | 0% | 0% | 9,327 | 12.0% |
+| dense_edit | 39.00% | 0.25% | 0% | 8,775 | 11.3% |
+
+- Paired edit − dense, item-level bootstrap: math **−4.75 pts (95% CI −10.0 to +0.5)**, 33 items better /
+  49 worse; facts −0.7 pts (−1.5 to +0.1).
+- Consistent with the public replication under C3 (base ~45%, edit −3.25 pts, base ~9,000 tokens, edit
+  shortens answers). Under C3 the dense model does not loop or hit the cap, so the loop-repair edit has
+  nothing to fix. The pre-registered edit rule (≥ +3 pts, lower bound > 0) fails on dense; not "HARM"
+  because the upper bound is above 0.
+- fp16 is sane: 99.5% boxed answers, no missing finals, no garbage.
+- Facts floor is low (12%). Most misses are real model errors; the alias grader is strict for genre answers
+  ("Horror" vs "horror film"), which affects all arms equally.
+
+## Session 2 (unattended Kaggle commit, timed out at 12 h; output kept)
+
+Notebook `ModelReduction2`, version 1, from `pilot/kaggle_resume.ipynb` + `run_queue.py` (old scripts: no
+streaming saves, no deadline kill). `run1.zip` was not attached, so it rebuilt data (identical hashes) and
+recomputed masks (same summary numbers as session 1). Kaggle cancelled it at 43,213 s (exit 137) but kept
+`/kaggle/working` (63 MB). Unpacked in `results_local/session2_v1/`; comparison script and output:
+`results_local/session2_v1/c1_compare.py`, `c1_compare.json`.
+
+| Job | Estimate | Actual |
+|---|---|---|
+| dense C1 + loss | 1.8 h | 3.51 h, saved |
+| dense_edit C1 + loss | 1.8 h | 2.55 h, saved |
+| c_maxrank C3 (started 2.66 h) | 2.7 h | killed at 12 h, 205/400 draws done, nothing saved |
+| c_maxrank_edit C3 (started 3.62 h) | 2.7 h | killed at 12 h, 184/400 draws done, nothing saved |
+
+### Result 1: thinking on (C1), 64 items, one paired draw each
+
+| Arm | Acc | Cap hit | Loop at end | Thinking closed | Boxed | Mean tokens |
+|---|---|---|---|---|---|---|
+| dense | 12.5% (8/64) | 95.3% | 87.5% | 4.7% | 14.1% | 31,503 |
+| dense_edit | 51.6% (33/64) | 40.6% | 12.5% | 70.3% | 53.1% | 24,252 |
+
+- Paired edit − dense: **+39.1 pts (95% CI +26.6 to +51.6)**; 25 items only edit correct, 0 only dense
+  correct, 8 both; exact McNemar p = 6e-8. This replicates the original study's direction (7.9% → 48.1%).
+- The gain is loop repair: dense capped 61/64; on those the edit finished 36 and got 30 right. On the 3
+  items dense finished, both arms were correct. Edit accuracy when it finishes: 76% (29/38).
+- Same 64 items under C3 (session 1, 2 draws each): dense 38.3%, edit 39.1%, no cap hits. So the edit
+  brings thinking-on accuracy from far below to above the thinking-off level, but only because thinking-on
+  dense almost never finishes. Dense loops are short-phrase repeats ("Wait, $2ab$ is square-free." ×N,
+  digit strings).
+
+### Result 2: loss per byte (fp32, held-out text)
+
+| Domain | Dense bits/byte | Edit bits/byte | Change | Docs where edit worse |
+|---|---|---|---|---|
+| MATH solutions (200 docs) | 0.6406 | 0.6443 | +0.58% | 140/200 |
+| WikiText prose (300 docs) | 1.0808 | 1.0854 | +0.42% | 245/300 |
+
+Small but consistent cost (per-document paired CIs exclude zero): the edit slightly degrades next-token
+prediction on ordinary text while fixing thinking-mode loops.
+
+### Result 3: compact model is slow under C3 (indirect, no text saved)
+
+c_maxrank and c_maxrank_edit generated at 153–165 output tokens/s versus 409–445 for dense C3, and finished
+only ~half of 400 draws in 8–9 h (dense C3 finished all 400 in 2.2–2.5 h). The same throughput drop appears
+in dense C1 (168 tokens/s), where 95% of answers hit the cap. So the MLP-pruned model very likely writes
+much longer or looping non-thinking answers, and the edit does not prevent it. Confirm with the streaming
+script, which now prints cap hits every 20 draws.
+
+### Result 4: where edited answers close relative to the dense loop (no GPU; 2026-12-06)
+
+`results_local/session2_v1/precheck_closure.py` on the C1 traces above (output `precheck_closure.json`).
+Positions are characters; tokens are approximate (each trace's own chars-per-token ratio). The before/after
+split gives the same counts in exact characters.
+
+- **Paths split almost at once.** Same seed, but dense and edited texts first differ after a median of 49
+  tokens (90th percentile 150). After that the two runs are effectively independent draws, so these pairs
+  cannot show the edit rescuing "the same" trace. Matched-prefix designs need fresh branches.
+- **Dense never escapes.** 56 of 64 dense traces end in a loop; onset median 7,053 tokens (10th–90th
+  percentile 3,740–11,962), and the loop fills a median 78% of the trace. The first repetition run (a 20–800
+  character unit repeated ≥3 times) is the final loop in 50 of 56; only 6 have an earlier run ≥1,024 tokens
+  before. A repetition-count alarm therefore fires at onset, with no early warning.
+- **Edited answers mostly close late, not early.** On the 56 dense-looped problems the edited run closed
+  thinking before the dense onset 6 times (all 6 correct), after it 33 times (17 correct; median 12,405 tokens
+  after the dense onset), and never 17 times (3 correct). Of the 21 edit-only solves on looped problems: 4
+  closed before the dense onset, 15 after, 2 never closed. Finishing before the loop would start explains at
+  most 4–6 of the 25 edit-only solves.
+- **The edited model repeats and then gets out.** 21 of 45 closed edited traces contain a repetition run
+  before `</think>` (8 with ≥5 copies, 3 with ≥10, max 49.6). Among closed edit-only solves: 11 of 23 had a
+  run first; among problems both arms solved: 0 of 6. *Correction (Result 5): two of these 21 runs are only
+  indentation spaces; with whitespace-only units excluded it is 19 of 45.*
+
+Reading: the gain looks like **escape after repetition starts** plus longer productive thinking, not earlier
+commitment. This favors loop-triggered rescue (harness experiments 1 and 3: forced closure or an edit pulse
+at the first repetition run) over the costlier earlier-path-change test (experiment 6). Caveats: one draw
+per problem, 64 problems; runs of 3–4 copies can be legitimate repeated working; the dense onset and the
+edited closure come from different trajectories after the split.
+
+### Result 5: how often the loop trigger fires on healthy traces (no GPU; 2026-12-06)
+
+`results_local/session2_v1/trigger_check.py` (output `trigger_check.json`). Trigger: inside thinking, the third
+consecutive copy of a 20–800 character unit completes; earliest such point over all unit lengths. Proposed by
+the harness v4 run as the trigger for a conditional repair.
+
+- **Whitespace false alarms (fixed).** Deep indentation makes runs of 20+ spaces that the rule counted as loops:
+  2 dense alarms and 10 of 35 edited alarms were whitespace only. Experiment 1 placed its cuts on such runs in 2
+  traces (algebra/2551, algebra/1282). `12_forced_closure.py` and `13_x1_report.py` now skip whitespace-only
+  units (both traces now cut on their real loop; still 58 of 64 traces have a run; local test passes). The new
+  scripts are dataset `modelred-s4` version 2 and `pilot_kaggle.zip`. `09_grade.loop_at_end` is unchanged so
+  loop rates stay comparable with sessions 1–2.
+- **Dense:** fires on 58 of 64. None of the 3 dense traces that closed thinking by themselves fired (the other 5
+  dense "correct" traces never closed; the grader found the answer inside the looping text, and all 5 fired).
+  Zero of 3 gives a one-sided 95% upper bound of 63% on the false-alarm rate: healthy dense traffic is untested.
+  In 6 of 58 the alarm fires on a run the model later leaves (>500 tokens before the final loop, or no final
+  loop); all 6 are wrong anyway.
+- **Edited:** fires on 29 of 64; 19 of 45 closed edited traces and 12 of the edit's 30 solves on dense-capped
+  problems repeat before closing, median 4,346 tokens from alarm to `</think>`. A trigger-gated edit would
+  therefore need several thousand tokens after the alarm on those problems; a 256-token pulse is a strong
+  assumption.
+
+### Result 6: the MLP neuron index is not arbitrary (no GPU; 2026-12-07)
+
+`results_local/session2_v1/index_profile.py` (output `index_profile.json`). Permuting MLP neurons leaves the
+function unchanged, so the index should carry no information in a model trained from scratch. It does:
+- **Astra's edited columns are low-index:** 46/64 at layer 15 and 39/64 at layer 19 have index < 700, against 12.5
+  expected (binomial p = 2e-19, 5e-13).
+- **Weight norms rise with index; activation importance falls with index, in all 24 layers.** The weight-norm mask
+  (`magnitude`, ||gate_j||·||up_j||·||down_j||) prunes 26–57% of indices < 700 versus 13–20% above; averaged over
+  layers its pruned rate falls smoothly from 68% (indices 0–127) to 10% (3,456–3,583). The activation-based
+  mask (`maxrank`) rises smoothly from 3% to 31%. A random mask is flat (20–23%).
+- **Reading:** neurons look stored sorted by an importance measure (width pruning from a larger model, nested
+  width training or release tooling; untested). The "index < 700" concentration in the weight-coupling screen
+  and any overlap null that assumes uniform choice (64²/3,584 = 1.14 per layer) are therefore suspect: nulls
+  must be index-matched. Magnitude pruning removes the low-index, activation-important neurons about twice as
+  often. Harness v5 (`topics/weight-relationships-v5.txt`) asks what produced the ordering and plans CPU-only
+  follow-ups.
+
+## Harness v4 (2026-12-06): plan for sessions 5–6 (provisional; Codex's round-2 draft failed a format check)
+
+`runs/research-2026-12-06T09-42-13-174Z-G61Gg7/report-provisional.md`. Agreed points:
+- **Sham gate first.** Re-draw dense/sham/Astra (fresh seed, 32k cap, up to 8 GPU-h) if the Astra − sham paired
+  95% lower bound is below +12 solves on 64, or Astra wins fewer than 2/3 of discordant problems.
+- **Pulse rule (both agents agreed).** A pulse or any conditional edit advances only if it beats every
+  pre-registered dense-only policy (closure at alarm, dense free continuation, rollback-and-close if experiment 1
+  favours it) by > 2 expected strict solves on all 64, each with a paired one-sided 95% lower bound > 0 (one shared
+  whole-problem bootstrap), is non-inferior within 2 solves to sustained edit from the trigger, and costs fewer
+  measured GPU-seconds including both vLLM re-prefills. With 2 draws an advantage of about 6 solves is needed.
+- **Branches on experiment 1:** forced recovery ≥ 84/108 draws on the 27 eligible targets → closure is the
+  default repair; first-copy cut ≥ 3 solves above alarm → test rollback; dense free beats closure by ≥ 6 on 58 →
+  favour continued dense reasoning; fewer than 58/116 edited draws closed by 4,000 tokens → edited restart to
+  closure or cap.
+- **Session 6:** Astra vs CLC-sel comparison (overlap against the 64²/3,584 = 1.14 null, reciprocal swaps,
+  push-matched disjoint supports; 5 GPU-h), across-pair coupling test (96 pairs, partial Spearman ≥ 0.20 with a
+  clustered lower bound > 0, index-matched null for the senders below 700; 3 GPU-h), refit edit on the pruned
+  mask (2 GPU-h).
+- **Prefix-rebuild confound:** vLLM re-prefills the prefix under the edited weights; an HF fp16 residual hook on 8
+  prefixes compares carried dense state with rebuilt state (flag > 0.25 nats and > 3× replay noise in closure vs
+  repeat log odds). Unverified: the DeltaNet reference kernel on T4, vLLM 0.34 LoRA on Qwen3.5 hybrid layers.
+
+## Fixes already made (in `pilot/` and the rebuilt `pilot_kaggle.zip`, not yet run on Kaggle)
+
+- `08_generate.py`: streams through `llm.llm_engine.add_request/step` (checked against vLLM v0.34.0
+  `vllm/v1/engine/llm_engine.py`), appends each finished draw to `<out>.jsonl.part`, prints progress with the
+  cap-hit count every 20 draws, and resumes from the `.part` file. Same requests, order and seeds.
+  Falls back to `llm.generate` if the engine API is missing. Tested with a fake vLLM (kill then resume gives
+  exact rows and seeds).
+- `run_arm.sh`: skips any step whose output exists (`STEPS` env selects c3 / facts / c1 / nll).
+- `run_queue.py`: shared priority queue over both GPUs; starts a job only with ≥ 0.75 h left; **kills running
+  job process groups at 11.2 h** so analysis and saving always happen. The kill (`os.killpg`) is untested on
+  Linux.
+- `kaggle_resume.ipynb`: restores `results/` and `data/` from `run1*.zip` or a previous version's Output
+  (picks the newest script copy), pins vLLM 0.34.0, rebuilds dense references, runs the queue, then
+  `11_analyze.py` and `results.zip`.
+
+## Open items
+
+0. Experiment 1 is ready (2026-12-06, not yet run): `12_forced_closure.py` + `13_x1_report.py`, first three
+   jobs in `run_queue.py`. Session 3 never started (Kaggle bug: commits stuck in "Queued"), so sessions 3 and 4
+   are one run, pushed with the Kaggle CLI (GPU T4, internet on) with datasets `modelred2` (session 2 results)
+   and `modelred-s4` v2 (new scripts, whitespace fix). Live copies (2026-12-07): ModelReduction2 Version 5
+   (queued since 2026-12-06 19:31) and ModelReduction3 Version 1 (same notebook and metadata, pushed
+   2026-12-07 ~00:50 to escape the stuck queue). Versions 3 and 4 were cancelled in the web page. Kaggle allows
+   2 batch GPU runs per account and queued runs count ("Maximum batch GPU session count of 2 reached"). If both
+   copies start, cancel the later one (same run, ~11 h of quota each). The notebook uses every GPU it finds
+   (two T4s or one) and stops early on a P100. Watch with `tools/kaggle_watch.ps1 [owner/kernel]`. Tested locally with a fake vLLM and tokenizer (kill + resume, seed pairing,
+   grading, report); vLLM behaviour with long forced prefixes on T4 is untested.
+1. Done: session 2 Output collected; dense/dense_edit C1 graded (Result 1 above).
+   Session 3 queue (`run_queue.py` JOBS, prepared 2026-12-05): dense_sham C1 + loss; compact screen
+   (c_maxrank, c_maxrank_edit: C3 on the 64-item subset with 1 draw, seeds equal dense C3 sample 0, plus
+   facts and loss); then c_maxrank_edit and c_maxrank C1; then dense_sham C3 + facts; c_maxrank_sham screen
+   as filler. `11_analyze.py` now drops duplicate draws (same arm, preset, item, seed), so screen draws and
+   a later full C3 run can coexist.
+2. Remaining Tier A work: c_maxrank, c_maxrank_edit, dense_sham, c_maxrank_sham, c_random11, v193k
+   (C3 + facts + loss), then C1 for c_maxrank and c_maxrank_edit. Tier B arms not started. dense_sham C1 is
+   the missing control for Result 1 (a random direction on the same columns should not repair loops).
+3. Compute cost is the binding constraint: ~2.5 h per dense arm for C3 on one T4, and compact arms take
+   ~4× longer (Result 3). A full compact C3 run (400 draws at a 32k cap) does not fit one session; use the
+   resumable script across sessions, or cut compact C3 to fewer draws or a lower cap for screening.
+4. Final analysis must merge `results_local/session1_pair1` with Kaggle outputs and rerun `11_analyze.py`.
+   Also merge `results/x1/` and run `13_x1_report.py` (needs the C1 grades of dense and dense_edit).
+5. These are pilot estimates on public dev data; the report's decision rules apply only to a separately
+   sized, sealed confirmatory set.

@@ -1,0 +1,97 @@
+{
+  "dose_interactions": {
+    "source": "https://raw.githubusercontent.com/ianbruton/weight-space-programming-followup/2577e1a801f07f16a4ba1fd65042df72abe661fc/docs/data/part1/pair_round1_screen.json",
+    "sha256": "667fef3563c4d654833996e3209a421884a6a5fc36073f22db77e9deccf352fa",
+    "unit": "fraction of full-release effect in the respective metric",
+    "rows": [
+      {
+        "dose15": 2,
+        "dose19": 2,
+        "s_loop_suppression": 0.01,
+        "h_harm_mean_of_T_and_N": 0.0
+      },
+      {
+        "dose15": 2,
+        "dose19": 4,
+        "s_loop_suppression": 0.0,
+        "h_harm_mean_of_T_and_N": 0.01
+      },
+      {
+        "dose15": 2,
+        "dose19": 6,
+        "s_loop_suppression": -0.02,
+        "h_harm_mean_of_T_and_N": 0.0
+      },
+      {
+        "dose15": 4,
+        "dose19": 2,
+        "s_loop_suppression": 0.01,
+        "h_harm_mean_of_T_and_N": -0.0
+      },
+      {
+        "dose15": 4,
+        "dose19": 4,
+        "s_loop_suppression": -0.01,
+        "h_harm_mean_of_T_and_N": 0.0
+      },
+      {
+        "dose15": 4,
+        "dose19": 6,
+        "s_loop_suppression": -0.04,
+        "h_harm_mean_of_T_and_N": -0.01
+      },
+      {
+        "dose15": 6,
+        "dose19": 2,
+        "s_loop_suppression": -0.0,
+        "h_harm_mean_of_T_and_N": -0.01
+      },
+      {
+        "dose15": 6,
+        "dose19": 4,
+        "s_loop_suppression": -0.03,
+        "h_harm_mean_of_T_and_N": -0.02
+      },
+      {
+        "dose15": 6,
+        "dose19": 6,
+        "s_loop_suppression": -0.08,
+        "h_harm_mean_of_T_and_N": -0.04
+      }
+    ]
+  },
+  "local_math": {
+    "levels_1_to_3": {
+      "items": 91,
+      "dense_pct": 57.69,
+      "edited_pct": 56.04,
+      "change_pp": -1.65,
+      "interval_pp": [
+        -10.44,
+        7.14
+      ]
+    },
+    "levels_4_to_5": {
+      "items": 109,
+      "dense_pct": 32.11,
+      "edited_pct": 24.77,
+      "change_pp": -7.34,
+      "interval_pp": [
+        -14.22,
+        -0.92
+      ]
+    },
+    "higher_minus_lower_change": {
+      "change_pp": -5.69,
+      "interval_pp": [
+        -16.68,
+        4.94
+      ]
+    },
+    "input_sha256": {
+      "math_dev.jsonl": "fbc36b8a7e1d4c9c3e39ca2324c46e0e2b67bbce7ef87c5d0fe5f21c6e27c89d",
+      "dense__c3__math_dev.jsonl": "7fb2c8909daa33a730debfc85363f7f0092aff1629abe2bae277b6896370b91e",
+      "dense_edit__c3__math_dev.jsonl": "e5cb6b122327952019853fa460468290f9f3c392fe7044de2728042f01df3d3b"
+    }
+  }
+}

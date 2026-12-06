@@ -1,0 +1,24 @@
+{
+ "primary_preset": "c3",
+ "dense": "dense",
+ "domains": ["math", "facts"],
+ "preservation": ["c_maxrank", "c_random11", "c_magnitude", "v193k", "v64k"],
+ "edit": [
+  {"edited": "dense_edit", "unedited": "dense", "sham": "dense_sham"},
+  {"edited": "c_maxrank_edit", "unedited": "c_maxrank", "sham": "c_maxrank_sham"}
+ ],
+ "interaction": [
+  {"compact_edited": "c_maxrank_edit", "compact": "c_maxrank", "dense_edited": "dense_edit", "dense": "dense"}
+ ],
+ "selectivity": [
+  {"arm": "c_select", "random": ["c_random11", "c_random22", "c_random33"]},
+  {"arm": "c_shuffled11", "random": ["c_random11", "c_random22", "c_random33"]}
+ ],
+ "thresholds": {
+  "preserve_margin": -3.0,
+  "edit_min_gain": 3.0,
+  "fact_loss": -5.0,
+  "ppl_ratio_max": 1.05,
+  "min_bytes_saved_frac": 0.05
+ }
+}

@@ -1,0 +1,21 @@
+{
+ "arm": "dense",
+ "preset": "c3",
+ "data": "data/math_dev.jsonl",
+ "items": 200,
+ "samples": 2,
+ "generations": 400,
+ "tokens": 3730662,
+ "seconds": 9125.829976558685,
+ "tokens_per_sec": 408.8024880567431,
+ "cap_hit_rate": 0.0,
+ "dtype": "float16",
+ "sampling": {
+  "thinking": false,
+  "temperature": 1.0,
+  "top_p": 1.0,
+  "top_k": 20,
+  "presence_penalty": 2.0,
+  "max_tokens": 32768
+ }
+}

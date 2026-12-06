@@ -1,0 +1,16 @@
+{
+ "base": {
+  "repo": "Qwen/Qwen3.5-0.8B",
+  "revision": "2fc06364715b967f1860aea9cf38778875588b17",
+  "dir": "/tmp/pilot/base",
+  "weights": "model.safetensors-00001-of-00001.safetensors",
+  "sha256": "04b1c301231dd422b8860db31311ab2721511346a32cb1e079c4c4e5f1fe4696"
+ },
+ "edited": {
+  "repo": "RikiyaT/Qwen3.5-0.8B-weight-space-programming",
+  "revision": "d1671a178705bcab7644806d23c535517f35723b",
+  "dir": "/tmp/pilot/edited",
+  "weights": "model.safetensors-00001-of-00001.safetensors",
+  "sha256": "fd1e42acdd118ac1b300d37500fd2885e75f5a09de3a33010d802bf7f737b553"
+ }
+}

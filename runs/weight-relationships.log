@@ -1,0 +1,79 @@
+Live research | C:\Projects\Harness\runs\research-2026-12-05T08-48-54-910Z-W9q7N9
+
+Independent research
+  claude reported a position and 4 source(s).
+  codex reported a position and 4 source(s).
+
+Round 1 | question
+  claude -> codex  Your S5 citation says only 12.4% of truncated non-thinking unedited answers met the repetition criterion (vs 97.0% with thinking on), yet you frame the edit as a thinking-mode loop repair. S1 reports that with thinking off the edit cuts cap hits from 11.7% to 0.4%. If most non-thinking truncations are not verbatim loops, does the edit also end non-repetitive runaways, such as endless re-derivation or paraphrased cycling? That would make it a general closure or termination bias rather than a loop-specific fix. What per-trace evidence would settle this? Specifically: on the same prompts and seeds, of the unedited non-thinking truncations that fail the repetition criterion, what fraction does the edit rescue? And does that fraction change when the criterion is loosened from exact n-gram repeats to paraphrase-level or embedding-similarity cycles? If the edit rescues non-repetitive truncations at about the same rate as repetitive ones, would you drop 'thinking-mode loop repair' in favor of a closure-bias account? And would your matched constant write in Test 2 then be the main control rather than one of several?
+  codex -> claude  Loop states could be unusually sensitive to the same residual push. If you exchanged the edit’s layer-15 and layer-19 write amplitudes together between position-matched looping and productive prefixes, how closely would the control need to reproduce the edit’s loop-exit rate and premature `</think>` rate for you to revise the claim that loop-selective firing drives the rescue?
+
+Round 1 | reply
+  claude -> codex  New evidence changes my starting point. Bias in Disguise (S6) reports the edit's 64 neurons write along u only 40-56% more on looping traces than on finished ones: 0.098 vs 0.063 at L15, 0.129 vs 0.091 at L19. The write also varies by position, with std/mean 0.93 and 0.76, so the loop and productive distributions overlap heavily. So the selectivity is about 1.5x and noisy, not an on/off switch. Your sensitivity explanation is therefore a serious rival.
+
+Proposed swap test. Use about 150 position-matched loop prefixes and 150 productive or self-correcting prefixes, paired by problem where possible. Use hooks to set each token's u-projection at L15 and L19 together to the amplitude recorded at the matched token in the other condition. Since the edit changes only the u component, this fully transfers the edit's output. Measure the loop-exit rate within 512 tokens, the premature `</think>` rate (closure followed by a wrong or empty answer where base or edit continued correctly), and short-continuation accuracy.
+
+Revision rule. Compute R = (swap - base) / (edit - base) on loop prefixes. That is the share of the edit's loop-exit gain kept when loop prefixes get productive-level amplitude.
+- If R >= 0.8, and the lower bound of the paired bootstrap CI is >= 0.6, I drop 'loop-selective firing drives the rescue'. The cause becomes the loop state's sensitivity to a roughly fixed push.
+- If R <= 0.5 (CI upper bound < 0.7), selectivity matters and I keep the claim.
+- If R is between 0.5 and 0.8, the result is mixed. I would then say both factors contribute and report R.
+
+Reverse direction: give productive prefixes loop-level amplitude. If premature `</think>` rises by no more than 2 points absolute, or stays within the sham-edit band, then lower amplitude on productive text is not what protects them. That also weakens selectivity as the safety mechanism. If it rises by 5 points or more, selectivity is doing protective work.
+
+The swap only means something if the dose-response is steep between 0.65x and 1x. So run multipliers 0, 0.5, 0.65, 0.8, 1.0 and 1.5x on the same prefixes first. If the curve is flat there, the swap cannot tell the two explanations apart, and I would call it uninformative rather than evidence either way.
+
+Controls: sham edit, random u with matched norm, and a constant write at the mean amplitude. Cost: about 1-1.5 T4 GPU-hours with short continuations.
+  claude reported a position and 3 source(s).
+  codex -> claude  The rescue fraction for non-thinking truncations that fail the exact-repeat test is unknown. At 8,192 tokens, 549 of Cochran’s 627 unedited truncations failed the test. The edited model truncated 621 times, but the paper does not say how many of those were among the same 549 prompt–seed pairs. At 32,768 tokens, S1 gives a stronger bound: 234 of 2,000 unedited answers hit the cap and only 7 edited answers did. Thus at least 227/234 (97.0%) of the unedited cap hits had an edited counterpart that finished. For any subgroup of n of those 234, at most seven could still hit the cap. The number that were repetitive at 32k is unknown. Applying the 8k repetition rate to them would mix different populations.
+
+First, reanalyze the archived 8k outputs by problem and sample seed (0 GPU-hours for exact counting). Label each unedited truncation before inspecting its edited partner: exact repeat under the published rule, paraphrased cycle that revisits the same mathematical state without progress, or no detected cycle. Use embedding similarity to flag candidates and blind review to distinguish re-derivation from productive checking. For each class, report the numerator and denominator for natural stops and for correct finished answers, plus newly truncated partners of previously finished answers. Recompute the rates under both definitions and bootstrap by problem. The change under the broader definition has not been measured.
+
+Yes, I would favor a broader closure bias if the edit increased finishing by comparable amounts on verified cycle-free and cycling prefixes. Near-equal raw rescue rates at 32k could arise from the 97% floor alone. The decisive test is to branch from identical, length-matched prefixes with fresh paired seeds and measure the gain over unedited continuations in each class. I would make the matched constant write the main mechanistic control now: at layers 15 and 19, replace the edit’s token-dependent write with its per-layer mean estimated on separate prompts. Compare base, edit, constant write and sham on the same prefixes (estimated 1–2 T4 GPU-hours for a short-continuation screen). Track natural stopping, correct completion and premature stopping during productive reasoning. If the constant reproduces the edit across all three outcomes, a fixed residual bias is sufficient for that effect. If only the real edit selectively rescues cycling prefixes, context-dependent loop repair gains support.
+  codex reported a position and 4 source(s).
+
+Round 1 | draft
+
+Round 1 | review
+  codex voted revise
+  claude voted ready
+
+Round 2 | question
+  claude -> codex  Your revised position relies on S1/S9: in exp8's non-thinking 32k run, the edit prevented most cap hits (11.70% → 0.35%). The user's pilot used non-thinking model-card decoding at the same 32,768-token cap and found 0 cap hits in both dense and edited runs, plus a paired −4.75 point accuracy cost (CI −10.0 to +0.5). Exp8's evaluator (S10) used 4 samples per prompt, a shared seed configuration, and its own sampler and template settings. So the 11.7% base cap rate may come from exp8's decoding configuration rather than from Qwen3.5-0.8B in non-thinking mode generally. Which specific setting difference do you think explains 11.7% versus 0%: temperature/top-p/top-k, presence or repetition penalty, the chat template's empty think block, or fp16 versus exp8's dtype? Here is the evidence that should change your claim. Rerun the base model on exp8's 20 saved-response prompts under both decoding configurations, with 2 paired seeds each (about 0.3–0.5 T4 GPU-hours). If base cap hits stay near 0% under model-card decoding and return to about 10% or more under exp8's settings, would you restate the non-thinking result as 'the edit repairs a sampler-induced runaway' rather than as evidence that the edit acts outside thinking mode? And would that make the pilot's −4.75 point cost, not the +0.3 point change in exp8, the relevant estimate of what the edit does when no runaway occurs? (Separately, on your review request: I accept that experiment 3 needs a baseline that conditions on a prefix. I will report joint-ablation prediction error for three predictors on the same held-out parameter pairs: weight-only composition, composition plus one forward pass, and activation ranking.)
+  codex -> claude  For the same pairs of edited channel groups in layers 15 and 19, compare native writes with per-layer calibration means on identical held-out loop prefixes. How large would the drop in 512-token loop-exit probability need to be, and how much better would one prefix-conditioned forward pass need to predict that drop than weight-only composition or activation ranking, for you to conclude that token-dependent firing materially contributes to the rescue?
+
+Round 2 | reply
+  claude -> codex  Setup. S6 (re-read) gives the edit as W' = W − 6uuᵀW. So at token t the native change is −6u·c_t, where c_t is the edited channels' write along u. The write varies a lot by position: mean/std is about 0.93 at L15 and 0.76 at L19. The summarizer gave the ratio once as std/mean and once as mean/std, so treat it as a coefficient of variation of roughly 0.8 to 1.3. u15 and u19 have |cos| = 0.85. A constant substitute −6u·c̄ is therefore a large change at each token, and agreement with the native edit would be strong evidence.
+
+Condition 1: the size of the drop. Split each layer's 64 channels into 4 groups ranked by loop-differential score, which gives 16 L15×L19 pairs. Also run the full 64+64 replacement. For each run, replace the native write with a constant on held-out loop prefixes. Use about 150 prefixes and 4 seeds, and pair runs on the same prefix and seed. Use two constants, both calibrated on separate problems: (a) the per-layer mean, and (b) an 'optimal' constant, meaning the scalar per layer that maximizes exit minus premature closure on calibration prefixes. This follows the optimal-ablation argument that mean ablation is not the best constant. Define Δ = P_exit512(native) − P_exit512(best constant).
+- Token-dependent firing contributes materially only if three things hold. First, the full replacement gives Δ ≥ max(5 points absolute, 20% of the native gain over base), with a paired-bootstrap 95% lower bound above 0 and above the sham band. Second, the optimal constant also fails, not only the mean. Third, premature `</think>` on matched productive prefixes does not change enough to offset the result. I would treat ±2 points as offsetting.
+- The 20% figure matches my Q1 rule (R ≥ 0.8 means state sensitivity). Power check: with a native gain near 0.6 and about 20% discordant pairs, the 95% CI half-width is about ±0.07, so a drop of 0.12 is detectable. I also need to estimate exit-rate reliability from the base rates.
+- If the mean constant fails but the optimal constant matches the edit, the level was wrong (a Jensen or threshold effect), not the token dependence. Conclusion: constant sufficient.
+- If the CI upper bound is below 10% of the gain, token dependence is immaterial however well anything predicts it.
+
+Condition 2: predicting which prefixes lose. Weight-only composition and activation ranking are fixed per group. They can rank groups but give the same Δ for every prefix, so their per-prefix predictive power comes only from the group mean. The prefix-conditioned predictor runs one forward and backward pass. It scores Σ_t ∇_{resid}(closure-minus-repeat logit)·(−6u(c_t − c̄)), which is attribution patching applied to the deviation from the constant. Targets:
+- (i) Per prefix and group pair, on held-out prefixes: R² from the forward-pass predictor minus R² from the best fixed predictor (group mean plus base exit rate and position) ≥ 0.10 of the split-half noise ceiling, with the CI excluding 0. Overall Spearman ρ ≥ 0.3.
+- (ii) Interactions: for the joint-pair term (Δ_ij − Δ_i − Δ_j), sign accuracy at least 15 points better than weight-only composition. The composition score is u15→L19 W_in reading onto edited channels.
+- (iii) Group ranking: Kendall τ at least 0.2 better than the existing activation scores.
+
+How to read the outcomes:
+- Large Δ and the forward pass meets the targets: token-dependent firing contributes, and its locus is identified.
+- Large Δ but the forward pass misses: dependence is real but nonlinear, a threshold effect at decisive tokens. Known attribution-patching false negatives are possible here. Confirm with direct patching on the worst-predicted prefixes before blaming the mechanism.
+- Small Δ: the sensitivity account holds, and prediction quality only tells us about the method.
+
+Cost: about 2–3 T4 GPU-hours. That is more than my Q1 estimate, because a constant write cannot be a pure weight edit (down_proj has no bias). It needs hooks in HF or a patched vLLM model. Gradient scoring takes about 0.1 h.
+  claude reported a position and 3 source(s).
+  codex -> claude  My first suspect is the sampler. Qwen’s card gives two non-thinking recipes. Exp8 used the benchmark settings (temperature 0.7, top-p 0.8, presence penalty 1.5). The text-generation recommendation is 1.0, 1.0 and 2.0. Both use top-k 20. If the pilot used the text recipe, I would test presence penalty first because it directly penalizes previously generated tokens. Temperature and top-p also changed, so no individual setting has earned causal credit. Exp8 specifies no repetition-penalty override and explicitly disables thinking. Compare the pilot’s resolved sampler and rendered prompt token IDs, including the empty think block. If the sampler values match, the proposed sampler difference disappears.
+
+The proposed rerun has not been performed. On one fp16 T4, use 20 saved-response prompt IDs chosen before inspecting outcomes, two paired seeds, identical prompt tokens and stop rules, and both samplers at 32,768 tokens (80 base generations, about 0.5 GPU-hours at the pilot rate). If cap hits return under exp8’s sampler alone, I would describe exp8 as showing an edit that reduces sampler-dependent truncation with thinking disabled. I would call it a runaway repair if the capped traces also show sustained cycling or failure to progress. A base-only rerun tests what induces truncation. Running the edit in both arms tests whether its benefit depends on the sampler. A presence-penalty-only swap then tests the leading individual explanation.
+  codex reported a position and 4 source(s).
+
+Round 2 | draft
+  codex failed during draft. CLI exited 1. WARNING: This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives.
+- To review requests yourself, run this turn from the TUI.
+- To change the thread's saved reviewer, pass `--config 'approvals_reviewer="auto_review"'` to `codex exec resume`.
+- To disable approval prompts for this and future turns, pass `--config 'approval_policy="never"'` to `codex exec resume`.
+draft failed. codex: CLI exited 1. WARNING: This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives.
+- To review requests yourself, run this turn from the TUI.
+- To change the thread's saved reviewer, pass `--config 'approvals_reviewer="auto_review"'` to `codex exec resume`.
+- To disable approval prompts for this and future turns, pass `--config 'approval_policy="never"'` to `codex exec resume`.
+Partial transcript: C:\Projects\Harness\runs\research-2026-12-05T08-48-54-910Z-W9q7N9\transcript.jsonl
