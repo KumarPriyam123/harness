@@ -1,0 +1,9 @@
+node_modules/
+.harness-tools/
+.env
+.env.*
+__pycache__/
+*.pyc
+
+# Harness scratch folders (transcripts and reports are kept)
+runs/*/work/

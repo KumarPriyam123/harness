@@ -1,0 +1,11 @@
+{
+  "name": "research-harness",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node harness.mjs",
+    "demo": "node harness.mjs demo"
+  }
+}
