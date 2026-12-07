@@ -22,3 +22,5 @@ runs/*/work/
 
 # Colab CLI wrapper scratch files
 tools/colab/.tmp/
+tools/colab/*_output.ipynb
+results_local/colab/
