@@ -311,6 +311,11 @@ prefixes). Output and grades: `results_local/colab/20261207-0738/x1/` (report: `
    finished output that matches neither; the fakes now behave like vLLM 0.34 (old code fails the tests, new code
    passes). The queue was killed and restarted on the same VM. The two queued Kaggle copies still use the old
    scripts (`modelred-s4` v2): if one starts, every generation job in it saves nothing, so cancel it.
+   **Colab VM reclaimed ~09:50** (free tier, about 5 h after allocation) during `dense_edit:x1free`; new T4
+   requests get HTTP 503 (quota). Last partial (09:41): `results_local/colab/20261207-0738/results_partial.zip`
+   with dense x1forced complete and 71 finished dense_edit x1free requests in its `.part`. Resume with
+   `run_pilot.ps1 -Session pilot -From results_local/colab/20261207-0738/results_partial.zip`; the new
+   `dense:x1forcedlong` job (affda8b) runs after `dense_edit:x1free`.
 1. Done: session 2 Output collected; dense/dense_edit C1 graded (Result 1 above).
    Session 3 queue (`run_queue.py` JOBS, prepared 2026-12-05): dense_sham C1 + loss; compact screen
    (c_maxrank, c_maxrank_edit: C3 on the 64-item subset with 1 draw, seeds equal dense C3 sample 0, plus
