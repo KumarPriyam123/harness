@@ -228,6 +228,24 @@ prefixes). Output and grades: `results_local/colab/20261207-0738/x1/` (report: `
   Larger answer budgets would be needed to separate "answer not accessible" from "answer budget too small".
   The free-mode jobs also answer with 2,048 tokens after closure.
 
+### Result 9: the ordering is already in Qwen3.5-0.8B-Base (laptop CPU, weights only; 2026-12-07)
+
+Harness v5 step 2. `results_local/weights/base_compare.py` compares the release (Qwen/Qwen3.5-0.8B@2fc0636) with
+Qwen/Qwen3.5-0.8B-Base@dc7cdfe, layer by layer (`base_compare.json`).
+- **Same neurons, same places:** each release MLP neuron (gate row, up row, down column) has cosine 0.994–0.999
+  with the same-index Base neuron (median 0.997, 10th percentile 0.994), and its best match among all 3,584 Base
+  neurons is the same index in 100% of cases in every layer. The same holds for residual dimensions (cosine 0.997,
+  100% same index). Post-training moved the MLP weights by 7–10% (‖ΔW‖/‖W‖: gate 0.07, up 0.09, down 0.09).
+- **Same ordering:** index–norm Spearman is equal to the third decimal in all 24 layers (MLP product: release
+  median +0.19, Base +0.19; L19 +0.493 vs +0.493; residual down-row norm median +0.63 in both; first/last 128-block
+  product ratio 0.53–1.05, identical). Embedding column norms carry no order in either (ρ 0.011 / 0.006).
+- **Reading:** of the three explanations (ordering from pretraining or earlier; re-sort after training; growth
+  during post-training) only the first fits. Post-training neither created nor rearranged the order. It comes from
+  pretraining or from how the network was built before it (initialization, or derivation from a larger model by
+  importance-sorted truncation, which v5 step 3, 0.8B vs 2B shared ancestry, can test).
+- For the edits: both Astra and CLC-sel inherit the order from Base, so the index-matched nulls (Result 7) are
+  the right control and no post-training artefact needs separate treatment.
+
 ## Harness v5 (2026-12-07): origin of the ordering and a CPU-first plan (provisional at round limit)
 
 `runs/research-2026-12-06T20-18-48-566Z-kmxAaB/report.md`. Codex voted ready, Claude revise.
