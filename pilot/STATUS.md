@@ -316,6 +316,10 @@ prefixes). Output and grades: `results_local/colab/20261207-0738/x1/` (report: `
    with dense x1forced complete and 71 finished dense_edit x1free requests in its `.part`. Resume with
    `run_pilot.ps1 -Session pilot -From results_local/colab/20261207-0738/results_partial.zip`; the new
    `dense:x1forcedlong` job (affda8b) runs after `dense_edit:x1free`.
+   **Kaggle interactive instead (2026-12-07 ~10:40):** draft sessions start, only Save & Run All is stuck. The
+   notebook now runs cell by cell (8f2daab); `modelred-s4` v3 holds the fixed scripts and `results_colab1/` (the
+   Colab partial). Save with Save Version -> Advanced -> "Always save output" -> Quick Save, then pull with
+   `python -m kaggle kernels output kumarpriyam123/modelreduction3 -p <dir>`.
 1. Done: session 2 Output collected; dense/dense_edit C1 graded (Result 1 above).
    Session 3 queue (`run_queue.py` JOBS, prepared 2026-12-05): dense_sham C1 + loss; compact screen
    (c_maxrank, c_maxrank_edit: C3 on the 64-item subset with 1 draw, seeds equal dense C3 sample 0, plus
