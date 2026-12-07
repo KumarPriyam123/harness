@@ -110,10 +110,16 @@ def main():
                 sp = params[i]
                 if RequestOutputKind is not None:
                     sp.output_kind = RequestOutputKind.FINAL_ONLY
-                rid[str(eng.add_request(f"r{i}", prompts[i], sp))] = i
+                # vLLM 0.34 returns an internal id (ours + 8 random characters); outputs carry ours. Map both.
+                got = eng.add_request(f"r{i}", prompts[i], sp)
+                rid[f"r{i}"] = i
+                if got is not None:
+                    rid[str(got)] = i
             while eng.has_unfinished_requests():
                 for o in eng.step():
-                    if getattr(o, "finished", False) and str(o.request_id) in rid:
+                    if getattr(o, "finished", False):
+                        if str(o.request_id) not in rid:  # fail now, not after hours of unsaved generation
+                            raise RuntimeError(f"finished request {o.request_id!r} matches no submitted id")
                         save(row(rid[str(o.request_id)], o))
         elif todo:
             for i, o in zip(todo, llm.generate([prompts[i] for i in todo], [params[i] for i in todo])):

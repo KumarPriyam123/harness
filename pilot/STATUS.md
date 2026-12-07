@@ -284,6 +284,13 @@ before harness v5 set any thresholds; judge against them when its report arrives
    thinking prompts). Partial results land every 20 min in `results_local/colab/20261207-0610/`; resume a cut
    session with `run_pilot.ps1 -From <that folder>/results_partial.zip`. If a Kaggle copy starts while Colab is
    running, cancel it (or point it at the Colab partial results) so the same jobs do not run twice.
+   **Bug found by the first Colab job (fixed 2026-12-07 07:50):** `dense:x1forced` generated for 1.28 h and saved
+   nothing ("1184 draws missing after generation"). vLLM 0.34's `LLMEngine.add_request` returns an internal id
+   (the caller's id plus 8 random characters), but finished outputs carry the caller's id, so the streaming loops
+   in `12_forced_closure.py` and `08_generate.py` matched no output. The fake vLLM used in the local tests had it
+   the other way round. Both scripts now map the caller's id (and the returned one) and raise at the first
+   finished output that matches neither; the fakes now behave like vLLM 0.34 (old code fails the tests, new code
+   passes). The queue was killed and restarted on the same VM.
 1. Done: session 2 Output collected; dense/dense_edit C1 graded (Result 1 above).
    Session 3 queue (`run_queue.py` JOBS, prepared 2026-12-05): dense_sham C1 + loss; compact screen
    (c_maxrank, c_maxrank_edit: C3 on the 64-item subset with 1 draw, seeds equal dense C3 sample 0, plus
