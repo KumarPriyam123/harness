@@ -19,3 +19,6 @@ results_local/**/data/
 
 # Harness scratch folders (transcripts and reports are kept)
 runs/*/work/
+
+# Colab CLI wrapper scratch files
+tools/colab/.tmp/

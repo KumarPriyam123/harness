@@ -192,15 +192,42 @@ before harness v5 set any thresholds; judge against them when its report arrives
   directions: ~0.03). Within each edit, layer 15 vs 19: 0.85 (Astra), 0.86 (CLC-sel).
 - **Shared neurons:** 41/64 at layer 15 and 31/64 at layer 19, against 1.14 (uniform null) and 4.6 / 5.6 (null that
   keeps CLC-sel's count per 128-index block); 0 of 10,000 index-matched draws reach the observed overlap.
-- **Weight geometry picks the neurons:** scoring each base `down_proj` column by |cos(u, w_j)|, one edit's direction
-  finds the other edit's 64 neurons with AUC 0.86–0.92 (0.82–0.89 within 128-index blocks, so index alone does not
-  explain it); each edit's own direction gives 0.92–0.97. CLC-sel chose its neurons by activation, so activation-chosen
-  loop neurons are also the ones whose output weights point along the loop direction.
+- **Alignment with u marks the neurons, partly by construction:** scoring each base `down_proj` column by
+  |cos(u, w_j)|, one edit's direction finds the other edit's 64 neurons with AUC 0.86–0.92 (0.82–0.89 within
+  128-index blocks); each edit's own direction gives 0.92–0.97. But Xu's CLC-sel selector multiplies the
+  repeat-minus-first activation by the signed down-column alignment with u (harness v5, source S7), so its own AUC
+  is built in, and the cross-edit AUC mostly follows from the two directions being similar. The independent
+  agreement is the direction cosine; the overlap is largely its consequence. Not yet tested: overlap against a
+  joint index × activity null, and the cosine against a null in the calibration residual basis (both need
+  activations).
+- **Harness v5 step-1 checks:** ≥ 99% leading singular-value energy per edited layer: passed (100%, both edits,
+  both layers); no other tensor changed, so the one-direction model holds. Overlap above the index-matched 99th
+  percentile: passed (0/10,000 draws reach it).
 - **Ordering beyond MLP neurons:** MLP weight norms rise with neuron index mainly in layers 12–23 (Spearman +0.14 to
   +0.57; mixed sign in layers 0–8). Residual dimensions are ordered too: `down_proj` row norms rise with dimension
   index in all 24 layers (Spearman +0.35 to +0.75) and RMSNorm weights track it (|ρ| up to 0.57), but embedding
   column norms do not (ρ = 0.01). The per-head numbers in `ordering.json` are not usable (split by the wrong head
   count for fused q/k/v projections).
+
+## Harness v5 (2026-12-07): origin of the ordering and a CPU-first plan (provisional at round limit)
+
+`runs/research-2026-12-06T20-18-48-566Z-kmxAaB/report.md`. Codex voted ready, Claude revise.
+- **Origin (open):** leading hypothesis is that the ordering already exists in Qwen3.5-0.8B-Base. SlimQwen (arXiv
+  2605.08738; a Qwen-family pruning paper) ranks residual coordinates by mean |RMSNorm output| when cutting width,
+  which fits the residual-dimension ordering in Result 7 but not the MLP axis. A blog (Divekar) reports perplexity
+  8.6 for the first half of each 0.8B MLP versus 60–91 for random halves (prefix concentration), but 0/16 vs 5/16
+  HumanEval. Fischetti (arXiv 2611.21432) reports eight low-variation neurons at 67.0% vs the LP edit's 67.4%.
+- **Corrected nulls:** overlap within joint index × activity strata (expected Σ_b A_b C_b / N_b); pruning damage
+  against masks with the same per-layer index histogram; coupling extremes against one random sign flip per residual
+  principal axis applied to the whole receiver bank, rerunning the full search.
+- **CPU plan (ranked):** 1 recover edits (done, Result 7); 2 date the ordering by matching 0.8B-Base to the release
+  (flat Base with reordered rows → later rearrangement); 3 shared ancestry 0.8B→2B; 4 which statistic the index
+  ranks (|ρ| ≥ 0.9 in ≥ 20 layers) and cross-fitted prediction of each edit's neurons (AP gain ≥ 0.02 beyond
+  index/norm/activity); 5 delivery: can ≤ 64 disjoint columns reproduce each edit's signed scalar s(t) (held-out
+  R² ≥ 0.90, closure log-odds error < 0.10 nat); 6 prefix utility at widths 896/1792/2688; 7 coupling pilot on 12
+  pairs. GPU (≤ 5 T4-h): 96 pairs, partial Spearman ≥ 0.20, plus paired 256-token continuations.
+- **Claude's open objection:** the mediated (lag-8) coupling predictor is never specified or costed, so the 96 pairs
+  cannot be stratified on it yet; step 7 lacks pass/fail thresholds.
 
 ## Harness v4 (2026-12-06): plan for sessions 5–6 (provisional; Codex's round-2 draft failed a format check)
 
