@@ -209,6 +209,25 @@ before harness v5 set any thresholds; judge against them when its report arrives
   column norms do not (ρ = 0.01). The per-head numbers in `ordering.json` are not usable (split by the wrong head
   count for fused q/k/v projections).
 
+### Result 8: forced closure of dense traces, experiment 1 first job (Colab T4, graded on the laptop; 2026-12-07)
+
+`dense:x1forced`: 1,184 draws (64 traces; cuts prompt/half/before/alarm/late, 4 draws each; 6 traces have no
+loop, so 58 for the later cuts), C1 sampling, 2,048 answer tokens, 1.98M tokens in 1.24 h (443 tok/s, long
+prefixes). Output and grades: `results_local/colab/20261207-0738/x1/` (report: `rep/x1/report.md`).
+- **Pre-registered primary fails:** alarm cut gives 14.25 expected solves of set A's 30 (threshold 21);
+  alarm − prompt on A = +0.08 per item, 95% interval [−0.04, 0.21]. `supports_answer_access: false`.
+- **Flat across cuts:** all-64 expected solves 17.25 (prompt), 15.5, 16.5, 16.0, 16.5 (late). Draw accuracy
+  27–28% at every cut, vs dense C1 12.5% and edit 51.6% on the same items. Thinking up to the loop adds
+  nothing measurable over closing at the prompt.
+- **The answer cap dominates:** 72% of draws hit 2,048 tokens (54% at prompt, 76–80% at the later cuts). Draws
+  that stop on their own are right 86–93% of the time at the later cuts (54% at prompt). Sampled capped answers
+  start over ("Let's analyze …") and re-derive with many "Wait," in the answer section, so forced closure here
+  is a fresh solve under a 2,048-token budget, not a read-out of an answer already in the trace.
+- By the edit's outcome (alarm cut): items the edit solved 52.8% (cap 55%), items it missed 5.6% (cap 94%).
+- **Reading:** per the pre-registration this is "low recovery, inconclusive", and the cap is the main reason.
+  Larger answer budgets would be needed to separate "answer not accessible" from "answer budget too small".
+  The free-mode jobs also answer with 2,048 tokens after closure.
+
 ## Harness v5 (2026-12-07): origin of the ordering and a CPU-first plan (provisional at round limit)
 
 `runs/research-2026-12-06T20-18-48-566Z-kmxAaB/report.md`. Codex voted ready, Claude revise.
@@ -290,7 +309,8 @@ before harness v5 set any thresholds; judge against them when its report arrives
    in `12_forced_closure.py` and `08_generate.py` matched no output. The fake vLLM used in the local tests had it
    the other way round. Both scripts now map the caller's id (and the returned one) and raise at the first
    finished output that matches neither; the fakes now behave like vLLM 0.34 (old code fails the tests, new code
-   passes). The queue was killed and restarted on the same VM.
+   passes). The queue was killed and restarted on the same VM. The two queued Kaggle copies still use the old
+   scripts (`modelred-s4` v2): if one starts, every generation job in it saves nothing, so cancel it.
 1. Done: session 2 Output collected; dense/dense_edit C1 graded (Result 1 above).
    Session 3 queue (`run_queue.py` JOBS, prepared 2026-12-05): dense_sham C1 + loss; compact screen
    (c_maxrank, c_maxrank_edit: C3 on the 64-item subset with 1 draw, seeds equal dense C3 sample 0, plus
