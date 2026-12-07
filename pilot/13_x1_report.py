@@ -133,6 +133,14 @@ def main():
         dec["primary"] = dict(alarm_expected_solves_A=round(rec, 2), threshold=21, n_A=len(A),
                               alarm_minus_prompt_ci=ci,
                               supports_answer_access=bool(rec >= 21 and ci and ci[0] > 0))
+    # The same test with the larger answer budget (forcedlong: forced answers that hit 2,048 tokens continue to 8,192)
+    f = score.get(("dense", "forcedlong"))
+    if f and "alarm" in f and "prompt" in f:
+        rec = sum(f["alarm"].get(i, 0.0) for i in A)
+        ci = out["readouts"]["dense:forcedlong"]["paired_on_A"]["alarm-prompt"]["ci"]
+        dec["primary_long_answers"] = dict(alarm_expected_solves_A=round(rec, 2), threshold=21, n_A=len(A),
+                                           alarm_minus_prompt_ci=ci,
+                                           supports_answer_access=bool(rec >= 21 and ci and ci[0] > 0))
     # Switching the edit on at a cut, against dense continuing from the same cut (free readouts, paired draws)
     fe, fd = score.get(("dense_edit", "free")), score.get(("dense", "free"))
     if fe and fd:

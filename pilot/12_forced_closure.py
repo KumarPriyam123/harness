@@ -18,6 +18,10 @@ Readouts (--mode):
   free    let the model keep thinking for up to --free-tokens (C1 sampling). If it has not closed thinking by
           then, append the closure and let it answer (--answer-tokens). With --arm dense_edit the prefix is
           re-read with the edited weights, i.e. the edit is switched on at the cut.
+  forcedlong  the forced readout with a larger answer budget (--answer-tokens, default 8,192 in total). Reads the
+          finished forced output of the same arm: draws that stopped on their own are copied, draws that hit the
+          2,048-token cap continue from where they stopped (prompt + closure + their answer text, re-tokenized),
+          with seed + 500. Added 2026-12-07 because 72% of dense forced answers hit the cap (STATUS Result 8).
 
 Seeds: 20261204 + 1000 * item_index + 100 * cut_index + draw, so dense and dense_edit draws at one cut are paired.
 Writes results/x1/gen/<arm>__x1<mode>__math_c1_subset.jsonl (graded by 09_grade.py --out-dir results/x1/graded).
@@ -91,27 +95,35 @@ def cut_points(text, offsets):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--arm", required=True, help="weights that read the prefix and answer (dense, dense_edit, ...)")
-    ap.add_argument("--mode", choices=("forced", "free"), required=True)
+    ap.add_argument("--mode", choices=("forced", "free", "forcedlong"), required=True)
     ap.add_argument("--traces", default=None, help="default: results/gen/dense__c1__math_c1_subset.jsonl")
     ap.add_argument("--data", default="data/math_c1_subset.jsonl")
     ap.add_argument("--cuts", nargs="+", choices=CUTS, default=None,
                     help="default: all five for forced, 'before alarm' for free")
     ap.add_argument("--k", type=int, default=None, help="draws per cut (default 4 forced, 2 free)")
-    ap.add_argument("--answer-tokens", type=int, default=2048)
+    ap.add_argument("--answer-tokens", type=int, default=None, help="default 2048 (8192 in total for forcedlong)")
     ap.add_argument("--free-tokens", type=int, default=8192)
     ap.add_argument("--dtype", default="float16")
     ap.add_argument("--gpu-mem", type=float, default=0.90)
     ap.add_argument("--max-num-seqs", type=int, default=64)
     ap.add_argument("--enforce-eager", action="store_true")
     args = ap.parse_args()
-    cuts_wanted = args.cuts or (list(CUTS) if args.mode == "forced" else ["before", "alarm"])
-    k = args.k or (4 if args.mode == "forced" else 2)
+    forced_like = args.mode in ("forced", "forcedlong")
+    cuts_wanted = args.cuts or (list(CUTS) if forced_like else ["before", "alarm"])
+    k = args.k or (4 if forced_like else 2)
+    args.answer_tokens = args.answer_tokens or (8192 if args.mode == "forcedlong" else 2048)
     traces_path = Path(args.traces) if args.traces else results_dir() / "gen" / "dense__c1__math_c1_subset.jsonl"
     stem = Path(args.data).stem
     out = results_dir() / "x1" / "gen" / f"{args.arm}__x1{args.mode}__{stem}.jsonl"
     if out.exists():
         print(f"skip {out} (exists)")
         return
+    base = {}
+    if args.mode == "forcedlong":
+        base_path = out.parent / f"{args.arm}__x1forced__{stem}.jsonl"
+        if not base_path.exists():
+            raise SystemExit(f"forcedlong needs {base_path} (run --mode forced first)")
+        base = {f"{r['id']}|{r['cut']}|{r['draw']}": r for r in read_jsonl(base_path)}
 
     c1 = PRESETS["c1"]
     arm_dir = work_dir() / "arms" / args.arm
@@ -138,7 +150,7 @@ def main():
                 jobs.append(dict(key=f"{it['id']}|{cut}|{d}", id=it["id"], domain=it["domain"], cut=cut, draw=d,
                                  seed=SEED + 1000 * i + 100 * ci + d, cut_char=cuts[cut], cut_tok=cut_tok[cut],
                                  run_start_tok=info["run_start_tok"], alarm_tok=info["alarm_tok"],
-                                 prompt=head + prefix + (CLOSE if args.mode == "forced" else "")))
+                                 prompt=head + prefix + (CLOSE if forced_like else "")))
     print(f"{len(items)} traces, {len(jobs)} requests ({args.mode}, cuts {cuts_wanted}, k={k}); "
           f"unavailable: " + ", ".join(f"{c} {sum(r['cut_char'][c] is None for r in cut_rows)}" for c in cuts_wanted),
           flush=True)
@@ -150,11 +162,25 @@ def main():
                               presence_penalty=c1["presence_penalty"], max_tokens=max_tokens, seed=seed,
                               skip_special_tokens=False)
 
-    first_new = args.answer_tokens if args.mode == "forced" else args.free_tokens
-    longest = max(len(tok(j["prompt"], add_special_tokens=False)["input_ids"]) for j in jobs)
-    extra = args.free_tokens + len(CLOSE) + args.answer_tokens if args.mode == "free" else first_new
+    first_new = args.answer_tokens if forced_like else args.free_tokens
+    if args.mode == "forcedlong":
+        assert set(base) == {j["key"] for j in jobs}, "forced output does not match this job list"
+        long_reqs = []
+        for j in jobs:
+            b = base[j["key"]]
+            if b["cap_hit"]:
+                assert b["text"].startswith(CLOSE) and b["n_tokens"] < args.answer_tokens
+                long_reqs.append((j["key"], j["prompt"] + b["text"][len(CLOSE):],
+                                  sp(j["seed"] + 500, args.answer_tokens - b["n_tokens"])))
+        print(f"forcedlong: {len(long_reqs)} of {len(jobs)} forced draws hit the cap and continue to "
+              f"{args.answer_tokens} answer tokens", flush=True)
+        need = max((len(tok(r[1], add_special_tokens=False)["input_ids"]) + r[2].max_tokens for r in long_reqs),
+                   default=1)
+    else:
+        longest = max(len(tok(j["prompt"], add_special_tokens=False)["input_ids"]) for j in jobs)
+        need = longest + (args.free_tokens + len(CLOSE) + args.answer_tokens if args.mode == "free" else first_new)
     engine = dict(model=str(arm_dir), dtype=args.dtype, seed=SEED, gpu_memory_utilization=args.gpu_mem,
-                  max_model_len=longest + extra + 16, max_num_seqs=args.max_num_seqs, enforce_eager=args.enforce_eager)
+                  max_model_len=need + 16, max_num_seqs=args.max_num_seqs, enforce_eager=args.enforce_eager)
     try:
         llm = LLM(**engine, language_model_only=True)
     except (TypeError, ValueError) as e:
@@ -214,7 +240,10 @@ def main():
                 for (key, _, _), o in zip(todo, llm.generate([r[1] for r in todo], [r[2] for r in todo])):
                     save(key, o)
 
-    run([(j["key"], j["prompt"], sp(j["seed"], first_new)) for j in jobs])
+    if args.mode == "forcedlong":
+        run(long_reqs)
+    else:
+        run([(j["key"], j["prompt"], sp(j["seed"], first_new)) for j in jobs])
     if args.mode == "free":  # answer stage for draws that did not close thinking on their own
         open_ = [j for j in jobs if j["key"] in done and "</think>" not in done[j["key"]]["text"]]
         run([(j["key"] + "|answer", j["prompt"] + done[j["key"]]["text"] + CLOSE, sp(j["seed"] + 50, args.answer_tokens))
@@ -222,14 +251,20 @@ def main():
 
     rows, missing = [], 0
     for j in jobs:
-        a = done.get(j["key"])
+        if args.mode == "forcedlong":
+            f = base[j["key"]]
+            a = done.get(j["key"]) if f["cap_hit"] else {"text": "", "n_tokens": 0, "finish_reason": f["finish_reason"]}
+        else:
+            a = done.get(j["key"])
         b = done.get(j["key"] + "|answer")
         if a is None or (args.mode == "free" and "</think>" not in a["text"] and b is None):
             missing += 1
             continue
         meta = {x: j[x] for x in ("id", "domain", "cut", "draw", "seed", "cut_char", "cut_tok", "run_start_tok",
                                   "alarm_tok")}
-        if args.mode == "forced":
+        if args.mode == "forcedlong":
+            text, n, fin, closed_self = f["text"] + a["text"], f["n_tokens"] + a["n_tokens"], a["finish_reason"], False
+        elif args.mode == "forced":
             text, n, fin, closed_self = CLOSE + a["text"], a["n_tokens"], a["finish_reason"], False
         elif b is None:
             text, n, fin, closed_self = a["text"], a["n_tokens"], a["finish_reason"], True
@@ -237,7 +272,8 @@ def main():
             text, n, fin, closed_self = a["text"] + CLOSE + b["text"], a["n_tokens"] + b["n_tokens"], b["finish_reason"], False
         rows.append(dict(arm=args.arm, preset=f"x1{args.mode}", sample=j["draw"], **meta, text=text, n_tokens=n,
                          finish_reason=fin, cap_hit=fin == "length", closed_by_model=closed_self,
-                         thinking_tokens=0 if args.mode == "forced" else a["n_tokens"]))
+                         thinking_tokens=0 if forced_like else a["n_tokens"],
+                         **({"extended": f["cap_hit"]} if args.mode == "forcedlong" else {})))
     if missing:
         raise SystemExit(f"{missing} draws missing after generation; partial results kept in {part}")
     write_jsonl(out, rows)
@@ -245,7 +281,7 @@ def main():
     write_json(out.with_suffix(".info.json"), dict(
         arm=args.arm, mode=args.mode, traces=str(traces_path), data=args.data, cuts=cuts_wanted, k=k,
         answer_tokens=args.answer_tokens, free_tokens=args.free_tokens if args.mode == "free" else None,
-        requests=len(jobs), seconds=time.time() - t0, tokens=sum(r["n_tokens"] for r in rows),
+        requests=len(long_reqs) if args.mode == "forcedlong" else len(jobs), seconds=time.time() - t0, tokens=sum(r["n_tokens"] for r in rows),
         sampling={x: c1[x] for x in ("temperature", "top_p", "top_k", "presence_penalty")}, dtype=args.dtype,
         cut_rows=cut_rows))
     print(f"wrote {out} ({len(rows)} draws)")

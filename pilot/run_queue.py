@@ -36,6 +36,9 @@ SCREEN = {"MATH_DATA": "data/math_c1_subset.jsonl", "SAMPLES": "1"}
 JOBS = [
     ("dense:x1forced", "dense", "x1forced", 0.8, [], {}),
     ("dense_edit:x1free", "dense_edit", "x1free", 2.5, [], {}),
+    # Added 2026-12-07: 72% of dense forced answers hit the 2,048-token answer cap (STATUS Result 8); continue
+    # those to 8,192. About 855 continuations of up to 6,144 tokens after ~9k-token prefixes.
+    ("dense:x1forcedlong", "dense", "x1forcedlong", 1.5, ["dense:x1forced"], {}),
     ("dense:x1free", "dense", "x1free", 3.0, ["dense:x1forced"], {}),
     ("dense:c1", "dense", "c1 nll", 3.3, [], {}),                 # done in session 2 (skipped if outputs exist)
     ("dense_edit:c1", "dense_edit", "c1 nll", 2.6, [], {}),       # done in session 2

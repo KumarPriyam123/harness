@@ -8,7 +8,8 @@
 # compact arms are verified against them. Settings come from env vars:
 #   PILOT_WORK, PILOT_RESULTS      storage (see README)
 #   STEPS (default "c3 facts nll") which outputs to produce: c3, facts, c1, nll (grading always runs),
-#                                  x1forced, x1free (experiment 1: 12_forced_closure.py on the dense C1 traces)
+#                                  x1forced, x1free (experiment 1: 12_forced_closure.py on the dense C1 traces),
+#                                  x1forcedlong (forced answers that hit 2,048 tokens continue to 8,192)
 #   X1_FREE_TOKENS (default 8192)  thinking budget of the x1free readout before closure is forced
 #   C1 (default 0)                 1 = add the 64-item thinking-on (C1) set to STEPS
 #   SAMPLES (default 2)            draws per math item under C3
@@ -62,6 +63,7 @@ if has c3; then gen c3 "$MATH_DATA" "$SAMPLES"; fi
 if has facts; then gen facts "$FACTS_DATA" 1; fi
 if has c1; then gen c1 data/math_c1_subset.jsonl 1; fi
 if has x1forced; then python 12_forced_closure.py --arm "$ARM" --mode forced --dtype "$DTYPE"; fi
+if has x1forcedlong; then python 12_forced_closure.py --arm "$ARM" --mode forcedlong --dtype "$DTYPE"; fi
 if has x1free; then
   python 12_forced_closure.py --arm "$ARM" --mode free --dtype "$DTYPE" --free-tokens "${X1_FREE_TOKENS:-8192}"
 fi
