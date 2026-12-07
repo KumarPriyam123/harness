@@ -278,6 +278,12 @@ before harness v5 set any thresholds; judge against them when its report arrives
    copies start, cancel the later one (same run, ~11 h of quota each). The notebook uses every GPU it finds
    (two T4s or one) and stops early on a P100. Watch with `tools/kaggle_watch.ps1 [owner/kernel]`. Tested locally with a fake vLLM and tokenizer (kill + resume, seed pairing,
    grading, report); vLLM behaviour with long forced prefixes on T4 is untested.
+   **Colab instead (2026-12-07 06:10):** both Kaggle copies were still "Queued" at 06:06, so the same run was
+   started on a free Colab T4 (one GPU, about half the Kaggle throughput) with `tools/colab/run_pilot.ps1`
+   (session run-06ab38, from session 2 results). vLLM 0.34.0 fp16 works there (smoke test: 1310 tok/s, 32
+   thinking prompts). Partial results land every 20 min in `results_local/colab/20261207-0610/`; resume a cut
+   session with `run_pilot.ps1 -From <that folder>/results_partial.zip`. If a Kaggle copy starts while Colab is
+   running, cancel it (or point it at the Colab partial results) so the same jobs do not run twice.
 1. Done: session 2 Output collected; dense/dense_edit C1 graded (Result 1 above).
    Session 3 queue (`run_queue.py` JOBS, prepared 2026-12-05): dense_sham C1 + loss; compact screen
    (c_maxrank, c_maxrank_edit: C3 on the 64-item subset with 1 draw, seeds equal dense C3 sample 0, plus
