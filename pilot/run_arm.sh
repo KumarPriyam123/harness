@@ -14,6 +14,8 @@
 #   C1 (default 0)                 1 = add the 64-item thinking-on (C1) set to STEPS
 #   SAMPLES (default 2)            draws per math item under C3
 #   MATH_DATA (default data/math_dev.jsonl), FACTS_DATA (default data/facts_dev.jsonl)
+#   Width-test arms w_<prefix|suffix|norm|rand><width>[s<seed>] keep that MLP mask (14_width_masks.py writes it
+#   on first use); run them with STEPS=nll.
 #   DTYPE (default float16)        vLLM's FlashInfer norm needs fp16/bf16; T4 has no bf16. Same dtype for every arm
 set -euo pipefail
 ARM="$1"; GPU="$2"; KEEP="${3:-}"
@@ -38,6 +40,7 @@ case "$ARM" in
   c_shuffled*)     FLAGS="--mask $M/shuffled${ARM#c_shuffled}.json"; REF="dense" ;;
   v193k)           FLAGS="--vocab-rows 193024";                REF="dense" ;;
   v64k)            FLAGS="--vocab-rows 64000";                 REF="dense" ;;
+  w_*)             FLAGS="--mask $M/$ARM.json";                REF="" ;;  # width test (14_width_masks.py), STEPS=nll
   *) echo "unknown arm $ARM"; exit 1 ;;
 esac
 
@@ -52,6 +55,10 @@ gen() {  # gen PRESET DATA SAMPLES
 }
 
 ARM_DIR="$W/arms/$ARM"
+if [[ "$ARM" == w_* ]]; then  # width-test arms only score loss: skip the build when it is done
+  if [ -f "$R/nll/$ARM.json" ]; then echo "skip $ARM (nll exists)"; exit 0; fi
+  [ -f "$M/$ARM.json" ] || python 14_width_masks.py
+fi
 if [ ! -f "$ARM_DIR/model.safetensors" ]; then
   python 06_build_arm.py --name "$ARM" $FLAGS
 fi
@@ -68,6 +75,7 @@ if has x1free; then
   python 12_forced_closure.py --arm "$ARM" --mode free --dtype "$DTYPE" --free-tokens "${X1_FREE_TOKENS:-8192}"
 fi
 if has nll && [ ! -f "$R/nll/$ARM.json" ]; then python 10_nll_bytes.py --arm "$ARM"; fi
+if [[ "$ARM" == w_* ]]; then python 15_width_report.py > /dev/null || echo "width report not written"; fi
 shopt -s nullglob
 FILES=("$R"/gen/"$ARM"__*.jsonl)
 if [ "${#FILES[@]}" -gt 0 ]; then python 09_grade.py "${FILES[@]}"; fi

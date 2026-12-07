@@ -270,6 +270,25 @@ file without memory-mapping it (mapping fails on this laptop: "paging file is to
   reported prefix concentration (first half of each MLP: perplexity 8.6 vs 60–91 for random halves); testing it
   needs forward passes (v5 step 6, prefix utility at widths 896/1792/2688), i.e. GPU or a newer local stack.
 
+### Prefix-utility job (prepared 2026-12-08; runs in the next Kaggle session)
+
+Tests the nested-width reading of Results 9–10 with held-out loss (`10_nll_bytes.py`, fp32, the 500 documents of
+`data/heldout_text.jsonl`). `14_width_masks.py` writes 18 MLP masks: at widths 896, 1792 and 2688, keep the first
+(`prefix`), last (`suffix`), top-norm (`norm`, |gate row|·|up row|·|down column|) or 3 random (`rand`, seeds 11/22/33)
+neurons in every layer. Arms `w_<family><width>[s<seed>]` (`run_arm.sh`, STEPS=nll) are built, scored and deleted;
+18 queue jobs after experiment 1, about 0.15 T4-h each. `15_width_report.py` writes `results/width/report.md` with
+paired per-document contrasts (95% bootstrap interval) and a reading fixed before the data:
+- **nested-width:** prefix beats norm and random at all three widths (upper bound < 0);
+- **sorted:** prefix beats random everywhere but not norm at ≥ 2 widths;
+- **no-prefix:** prefix fails to beat random at some width (the blog's prefix concentration does not reproduce);
+- **mixed:** otherwise.
+Local checks: masks from the release weights; a real `w_norm896` build (slices equal the base, width 896, 26.3% of
+text parameters removed); the arm flow with stub scripts; all four readings recovered from synthetic losses. The
+norm mask sits inside the prefix at or below chance (0.27 / 0.45 / 0.71 vs 0.25 / 0.50 / 0.75), because MLP norms
+rise with index in layers 12–23 (Result 7), so prefix vs norm separates "first neurons" from "large neurons".
+Not run: a forward pass on a pruned arm (local transformers 4.57 cannot load Qwen3.5; compact arms of session 2
+loaded fine in `10_nll_bytes.py` on Kaggle).
+
 ## Harness v5 (2026-12-07): origin of the ordering and a CPU-first plan (provisional at round limit)
 
 `runs/research-2026-12-06T20-18-48-566Z-kmxAaB/report.md`. Codex voted ready, Claude revise.

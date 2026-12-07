@@ -33,6 +33,8 @@ from pathlib import Path
 # traces, about 1,200 short forced answers plus 2 x 232 continuations of up to 8,192 thinking tokens), then
 # whatever session 3 left unfinished. Arms are built by the notebook before the queue starts.
 SCREEN = {"MATH_DATA": "data/math_c1_subset.jsonl", "SAMPLES": "1"}
+WIDTH_ARMS = [f"w_{fam}{w}" for w in (896, 1792, 2688) for fam in ("prefix", "norm", "suffix")] + [
+    f"w_rand{w}s{s}" for w in (896, 1792, 2688) for s in (11, 22, 33)]  # names as in 14_width_masks.py
 JOBS = [
     ("dense:x1forced", "dense", "x1forced", 0.8, [], {}),
     ("dense_edit:x1free", "dense_edit", "x1free", 2.5, [], {}),
@@ -40,6 +42,12 @@ JOBS = [
     # those to 8,192. About 855 continuations of up to 6,144 tokens after ~9k-token prefixes.
     ("dense:x1forcedlong", "dense", "x1forcedlong", 1.5, ["dense:x1forced"], {}),
     ("dense:x1free", "dense", "x1free", 3.0, ["dense:x1forced"], {}),
+] + [
+    # Added 2026-12-08: prefix utility (Harness v5 step 6). Loss only (10_nll_bytes.py, fp32) on MLP-width arms:
+    # first / last / top-norm / random w neurons per layer at w = 896, 1792, 2688 (14_width_masks.py). Each arm
+    # is built, scored and deleted; a few minutes each. Report: 15_width_report.py.
+    (f"{arm}:nll", arm, "nll", 0.15, [], {}) for arm in WIDTH_ARMS
+] + [
     ("dense:c1", "dense", "c1 nll", 3.3, [], {}),                 # done in session 2 (skipped if outputs exist)
     ("dense_edit:c1", "dense_edit", "c1 nll", 2.6, [], {}),       # done in session 2
     ("dense_sham:c1", "dense_sham", "c1 nll", 3.3, [], {}),
