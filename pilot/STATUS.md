@@ -246,6 +246,30 @@ Qwen/Qwen3.5-0.8B-Base@dc7cdfe, layer by layer (`base_compare.json`).
 - For the edits: both Astra and CLC-sel inherit the order from Base, so the index-matched nulls (Result 7) are
   the right control and no post-training artefact needs separate treatment.
 
+### Result 10: 0.8B-Base is not an importance-sorted cut of 2B-Base (laptop CPU, weights only; 2026-12-07)
+
+Harness v5 step 3. `results_local/weights/ancestry.py` and `ancestry_null.py` compare Qwen3.5-0.8B-Base with
+Qwen3.5-2B-Base@b1485b2 (same 24 layers, twice the width: hidden 2,048, MLP 6,144). `st_reader.py` reads the 4.5 GB
+file without memory-mapping it (mapping fails on this laptop: "paging file is too small").
+- **2B-Base has no index ordering:** index–norm ρ is 0.00 ± 0.03 in every layer for both MLP neurons and residual
+  dimensions. The order in 0.8B is not inherited from 2B's indices.
+- **Residual dims (embeddings, same 248,320-token vocabulary):** each 0.8B column is half predictable from all 2B
+  columns (R² median 0.52, chance 0.008), but its single best 2B column has only |r| 0.25 (second best 0.10), 954
+  of 1,024 best matches are distinct, and matched 2B dims follow no order (ρ 0.03; 50.6% fall below 1,024).
+- **MLP neurons, through that residual map:** best-match cosine median 0.19 (0.17–0.24 by layer), 97–99% of
+  matches distinct. Controls on six layers: the 2B layer 12 away gives 0.07–0.08 and 1,900–2,500 distinct, a random
+  residual map gives 0.07–0.08 and 2,260–2,590 distinct. So the correspondence is real and layer-specific, but
+  weak, and matched 2B indices have no relation to 0.8B indices (ρ 0.00, identity 0%, 58% below 3,584).
+- **No importance selection:** if 0.8B kept 2B's most important neurons, its matches would sit in 2B's high-norm set.
+  The share of matches in 2B's top 3,584 by gate·up·down norm product is 0.34–0.63 (chance 0.58), lowest in the
+  late layers where 0.8B's ordering is strongest.
+- **Reading:** 0.8B-Base is not a prefix, an order-preserving subset, or a norm-ranked selection of 2B-Base. The weak
+  same-layer correspondence fits either convergent learning (same data, depth and a privileged residual basis) or a
+  shared start erased by long pretraining; weights alone cannot separate them. The ordering arises in 0.8B's own
+  pretraining or construction. The leading candidate is nested-width (prefix) training of 0.8B, which also fits the
+  reported prefix concentration (first half of each MLP: perplexity 8.6 vs 60–91 for random halves); testing it
+  needs forward passes (v5 step 6, prefix utility at widths 896/1792/2688), i.e. GPU or a newer local stack.
+
 ## Harness v5 (2026-12-07): origin of the ordering and a CPU-first plan (provisional at round limit)
 
 `runs/research-2026-12-06T20-18-48-566Z-kmxAaB/report.md`. Codex voted ready, Claude revise.

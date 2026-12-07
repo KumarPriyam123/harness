@@ -1,0 +1,110 @@
+{
+ "2": {
+  "same": {
+   "best_cos_median": 0.1914,
+   "share_above_0_3": 0.0363,
+   "distinct": 3552,
+   "share_matched_in_2b_top_by_norm": 0.63
+  },
+  "cross": {
+   "best_cos_median": 0.0809,
+   "share_above_0_3": 0.0039,
+   "distinct": 1906
+  },
+  "randmap": {
+   "best_cos_median": 0.0765,
+   "share_above_0_3": 0.0,
+   "distinct": 2366
+  }
+ },
+ "8": {
+  "same": {
+   "best_cos_median": 0.1712,
+   "share_above_0_3": 0.0237,
+   "distinct": 3479,
+   "share_matched_in_2b_top_by_norm": 0.6236
+  },
+  "cross": {
+   "best_cos_median": 0.0739,
+   "share_above_0_3": 0.0,
+   "distinct": 2499
+  },
+  "randmap": {
+   "best_cos_median": 0.0707,
+   "share_above_0_3": 0.0,
+   "distinct": 2590
+  }
+ },
+ "14": {
+  "same": {
+   "best_cos_median": 0.215,
+   "share_above_0_3": 0.1507,
+   "distinct": 3470,
+   "share_matched_in_2b_top_by_norm": 0.5142
+  },
+  "cross": {
+   "best_cos_median": 0.0764,
+   "share_above_0_3": 0.0045,
+   "distinct": 2486
+  },
+  "randmap": {
+   "best_cos_median": 0.0701,
+   "share_above_0_3": 0.0,
+   "distinct": 2408
+  }
+ },
+ "15": {
+  "same": {
+   "best_cos_median": 0.2119,
+   "share_above_0_3": 0.1074,
+   "distinct": 3504,
+   "share_matched_in_2b_top_by_norm": 0.5949
+  },
+  "cross": {
+   "best_cos_median": 0.078,
+   "share_above_0_3": 0.0003,
+   "distinct": 2428
+  },
+  "randmap": {
+   "best_cos_median": 0.0702,
+   "share_above_0_3": 0.0,
+   "distinct": 2370
+  }
+ },
+ "19": {
+  "same": {
+   "best_cos_median": 0.1969,
+   "share_above_0_3": 0.0854,
+   "distinct": 3544,
+   "share_matched_in_2b_top_by_norm": 0.3535
+  },
+  "cross": {
+   "best_cos_median": 0.0781,
+   "share_above_0_3": 0.0,
+   "distinct": 2227
+  },
+  "randmap": {
+   "best_cos_median": 0.0727,
+   "share_above_0_3": 0.0,
+   "distinct": 2350
+  }
+ },
+ "23": {
+  "same": {
+   "best_cos_median": 0.2371,
+   "share_above_0_3": 0.1406,
+   "distinct": 3468,
+   "share_matched_in_2b_top_by_norm": 0.3362
+  },
+  "cross": {
+   "best_cos_median": 0.0729,
+   "share_above_0_3": 0.0,
+   "distinct": 1931
+  },
+  "randmap": {
+   "best_cos_median": 0.0754,
+   "share_above_0_3": 0.0,
+   "distinct": 2264
+  }
+ }
+}

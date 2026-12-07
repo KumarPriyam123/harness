@@ -15,6 +15,7 @@ TARGETS = {
     "astra": ("RikiyaT/Qwen3.5-0.8B-weight-space-programming", "d1671a178705bcab7644806d23c535517f35723b"),
     "clcsel": ("zichuanxu/Qwen3.5-0.8B-CLC-sel", None),
     "base08b": ("Qwen/Qwen3.5-0.8B-Base", "dc7cdfe2ee4154fa7e30f5b51ca41bfa40174e68"),  # pretrained, before post-training
+    "base2b": ("Qwen/Qwen3.5-2B-Base", "b1485b2fa6dfa1287294f269f5fb618e03d52d7c"),  # 2x wider sibling (ancestry test)
 }
 
 if __name__ == "__main__":
