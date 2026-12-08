@@ -403,7 +403,16 @@ Codex both voted ready.
   `results_local/colab/20261208-2243/results.zip` (reports copied to `results_local/width_colab_20261208/`). The
   queued Kaggle interactive session got `modelred-s4` v6 (`defer_jobs.txt`, Kaggle dataset only: `run_queue.py`
   puts those 27 jobs last) and then v7 (adds `results_colab2.zip` = the Colab results, so its restore step finds
-  them and `run_arm.sh` skips the 27 jobs). Kaggle queue position stuck at 388 from 17:59 to 18:48 UTC.
+  them and `run_arm.sh` skips the 27 jobs). Kaggle queue position stuck at 388 from 17:59 to 18:48 UTC; that
+  session was lost when the laptop shut down.
+- **Running (from 2026-12-08 23:08 UTC):** experiment 1 on Colab: `run_pilot.ps1 -From
+  results_local/colab/20261208-2243/results.zip -Only 'dense:x1forced,dense_edit:x1free,dense:x1forcedlong,dense:x1free'`
+  (~7 T4-h, more than one free VM's ~5 h: resume with `-From results_local/colab/20261209-0437/results_partial.zip`).
+  A new Kaggle interactive session (T4 x2, internet on, `modelred-s4` v8 in the draft, whose `defer_jobs.txt` puts
+  the three x1 jobs last) was requested with all code cells queued. The session was already starting when v8 was
+  attached (mount error), so a new cell after the setup cell appends the three x1 job ids to `defer_jobs.txt`
+  itself; Kaggle runs `dense_sham:c1` and the compact screens first. Keep that Chrome tab open; Quick Save at the
+  end ("Always save output").
 - **Prefix test:** keep the registered readings, but report them as performance patterns: beating norm at three
   widths cannot identify nesting, and the 1/2 and 1/3 points have no known historical meaning. Keep norm and random.
 - **Next-session additions (2.0 T4-h, freeze before viewing losses):** (1) a sort key: per-neuron mean |post-SwiGLU
