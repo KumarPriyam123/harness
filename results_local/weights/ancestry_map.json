@@ -1,0 +1,210 @@
+{
+ "embedding_map": {
+  "r2_total": 0.519,
+  "sv_max": 2.143,
+  "sv_median": 0.841,
+  "sv_min": 0.233,
+  "sv_quantiles": [
+   0.546,
+   0.673,
+   0.841,
+   1.02,
+   1.18
+  ]
+ },
+ "linear_attn.in_proj_qkv.weight": {
+  "layers": 18,
+  "same_median": 0.184,
+  "same_min": 0.128,
+  "shuffled_median": -0.0,
+  "best_random_median": 0.102,
+  "per_layer": [
+   0.414,
+   0.128,
+   0.14,
+   0.164,
+   0.172,
+   0.164,
+   0.183,
+   0.186,
+   0.173,
+   0.217,
+   0.236,
+   0.219,
+   0.289,
+   0.271,
+   0.251,
+   0.204,
+   0.173,
+   0.14
+  ]
+ },
+ "linear_attn.in_proj_z.weight": {
+  "layers": 18,
+  "same_median": 0.231,
+  "same_min": 0.136,
+  "shuffled_median": 0.003,
+  "best_random_median": 0.133,
+  "per_layer": [
+   0.444,
+   0.136,
+   0.16,
+   0.177,
+   0.193,
+   0.198,
+   0.182,
+   0.213,
+   0.194,
+   0.24,
+   0.252,
+   0.229,
+   0.27,
+   0.315,
+   0.323,
+   0.314,
+   0.254,
+   0.233
+  ]
+ },
+ "linear_attn.in_proj_a.weight": {
+  "layers": 18,
+  "same_median": 0.267,
+  "same_min": 0.21,
+  "shuffled_median": 0.086,
+  "best_random_median": 0.267,
+  "per_layer": [
+   0.718,
+   0.21,
+   0.226,
+   0.253,
+   0.269,
+   0.268,
+   0.251,
+   0.227,
+   0.231,
+   0.23,
+   0.256,
+   0.266,
+   0.323,
+   0.4,
+   0.385,
+   0.432,
+   0.416,
+   0.416
+  ]
+ },
+ "linear_attn.in_proj_b.weight": {
+  "layers": 18,
+  "same_median": 0.287,
+  "same_min": 0.175,
+  "shuffled_median": 0.092,
+  "best_random_median": 0.287,
+  "per_layer": [
+   0.689,
+   0.175,
+   0.273,
+   0.289,
+   0.278,
+   0.29,
+   0.271,
+   0.252,
+   0.248,
+   0.277,
+   0.264,
+   0.286,
+   0.348,
+   0.356,
+   0.35,
+   0.379,
+   0.352,
+   0.365
+  ]
+ },
+ "linear_attn.out_proj.weight": {
+  "layers": 18,
+  "same_median": 0.244,
+  "same_min": 0.161,
+  "shuffled_median": -0.0,
+  "best_random_median": 0.109,
+  "per_layer": [
+   0.161,
+   0.166,
+   0.205,
+   0.205,
+   0.215,
+   0.23,
+   0.194,
+   0.202,
+   0.232,
+   0.256,
+   0.303,
+   0.294,
+   0.409,
+   0.409,
+   0.413,
+   0.379,
+   0.319,
+   0.264
+  ]
+ },
+ "self_attn.q_proj.weight": {
+  "layers": 6,
+  "same_median": 0.191,
+  "same_min": 0.143,
+  "shuffled_median": 0.005,
+  "best_random_median": 0.132,
+  "per_layer": [
+   0.143,
+   0.168,
+   0.18,
+   0.201,
+   0.261,
+   0.251
+  ]
+ },
+ "self_attn.k_proj.weight": {
+  "layers": 6,
+  "same_median": 0.171,
+  "same_min": 0.141,
+  "shuffled_median": 0.0,
+  "best_random_median": 0.152,
+  "per_layer": [
+   0.149,
+   0.202,
+   0.169,
+   0.141,
+   0.174,
+   0.175
+  ]
+ },
+ "self_attn.v_proj.weight": {
+  "layers": 6,
+  "same_median": 0.417,
+  "same_min": 0.315,
+  "shuffled_median": 0.0,
+  "best_random_median": 0.283,
+  "per_layer": [
+   0.315,
+   0.351,
+   0.371,
+   0.462,
+   0.466,
+   0.561
+  ]
+ },
+ "self_attn.o_proj.weight": {
+  "layers": 6,
+  "same_median": 0.358,
+  "same_min": 0.194,
+  "shuffled_median": 0.0,
+  "best_random_median": 0.123,
+  "per_layer": [
+   0.194,
+   0.205,
+   0.287,
+   0.429,
+   0.515,
+   0.467
+  ]
+ }
+}

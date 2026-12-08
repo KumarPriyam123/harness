@@ -1,0 +1,126 @@
+{
+ "same_index/fit_even": {
+  "linear_attn.in_proj_qkv.weight": {
+   "cos_median": 0.427,
+   "cos_min_layer": 0.237,
+   "r2_median": 0.175
+  },
+  "linear_attn.in_proj_z.weight": {
+   "cos_median": 0.472,
+   "cos_min_layer": 0.29,
+   "r2_median": 0.213
+  },
+  "linear_attn.out_proj.weight": {
+   "cos_median": 0.454,
+   "cos_min_layer": 0.22,
+   "r2_median": 0.227
+  },
+  "self_attn.q_proj.weight": {
+   "cos_median": 0.473,
+   "cos_min_layer": 0.309,
+   "r2_median": 0.151
+  },
+  "self_attn.k_proj.weight": {
+   "cos_median": 0.297,
+   "cos_min_layer": 0.185,
+   "r2_median": 0.082
+  },
+  "self_attn.v_proj.weight": {
+   "cos_median": 0.671,
+   "cos_min_layer": 0.603,
+   "r2_median": 0.417
+  },
+  "self_attn.o_proj.weight": {
+   "cos_median": 0.482,
+   "cos_min_layer": 0.336,
+   "r2_median": 0.234
+  },
+  "B": {
+   "sv_max": 1.401,
+   "sv_median": 0.578,
+   "sv_min": 0.268,
+   "top_channel_share_median": 0.188,
+   "top_channel_share_p90": 0.513,
+   "top_channel_share_chance": 0.0005
+  }
+ },
+ "same_index/fit_odd": {
+  "linear_attn.in_proj_qkv.weight": {
+   "cos_median": 0.42,
+   "cos_min_layer": 0.183,
+   "r2_median": NaN
+  },
+  "linear_attn.in_proj_z.weight": {
+   "cos_median": 0.481,
+   "cos_min_layer": 0.268,
+   "r2_median": 0.206
+  },
+  "linear_attn.out_proj.weight": {
+   "cos_median": 0.476,
+   "cos_min_layer": 0.175,
+   "r2_median": 0.228
+  },
+  "B": {
+   "sv_max": 1.409,
+   "sv_median": 0.604,
+   "sv_min": 0.279,
+   "top_channel_share_median": 0.186,
+   "top_channel_share_p90": 0.535,
+   "top_channel_share_chance": 0.0005
+  }
+ },
+ "shuffled/fit_even": {
+  "linear_attn.in_proj_qkv.weight": {
+   "cos_median": 0.006,
+   "cos_min_layer": 0.003,
+   "r2_median": -0.016
+  },
+  "linear_attn.in_proj_z.weight": {
+   "cos_median": 0.034,
+   "cos_min_layer": 0.006,
+   "r2_median": -0.023
+  },
+  "linear_attn.out_proj.weight": {
+   "cos_median": 0.007,
+   "cos_min_layer": 0.003,
+   "r2_median": -0.017
+  },
+  "self_attn.q_proj.weight": {
+   "cos_median": 0.022,
+   "cos_min_layer": 0.012,
+   "r2_median": -0.044
+  },
+  "self_attn.k_proj.weight": {
+   "cos_median": 0.005,
+   "cos_min_layer": -0.002,
+   "r2_median": -0.019
+  },
+  "self_attn.v_proj.weight": {
+   "cos_median": 0.002,
+   "cos_min_layer": -0.002,
+   "r2_median": -0.021
+  },
+  "self_attn.o_proj.weight": {
+   "cos_median": 0.005,
+   "cos_min_layer": 0.002,
+   "r2_median": -0.017
+  }
+ },
+ "shuffled/fit_odd": {
+  "linear_attn.in_proj_qkv.weight": {
+   "cos_median": 0.01,
+   "cos_min_layer": 0.003,
+   "r2_median": NaN
+  },
+  "linear_attn.in_proj_z.weight": {
+   "cos_median": 0.039,
+   "cos_min_layer": 0.004,
+   "r2_median": -0.026
+  },
+  "linear_attn.out_proj.weight": {
+   "cos_median": 0.007,
+   "cos_min_layer": 0.004,
+   "r2_median": -0.02
+  }
+ }
+}

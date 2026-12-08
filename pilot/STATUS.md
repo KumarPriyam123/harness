@@ -353,6 +353,64 @@ activity_key.json, boundary.md).
   sort by a different importance measure at construction, stay possible). The small math-only remainder is the one
   thing the activity profile does not explain. Generation at half width fails either way.
 
+### Result 13: 0.8B-Base is a sorted unit subset of a 2B-shaped parent (laptop CPU, weights only; 2026-12-09)
+
+Harness v7 CPU steps (`results_local/weights/heads.py`, `ancestry_heads.py`, `ancestry_map.py`, `ancestry_fit.py`,
+`ancestry_units.py`;
+JSON outputs next to them). Both models have the same head geometry (6 gated-attention layers with 8 query / 2 KV
+heads of 256; 18 Gated DeltaNet layers with 16 heads of 128), so heads can be compared index by index.
+- **No head-index order in 0.8B.** Spearman of head index vs per-head weight norms (q, k, v, z, a, b, out; query,
+  gate, out in gated attention) and the scalars A_log and dt_bias, against 20,000 within-layer head shuffles:
+  nothing survives familywise correction (smallest p_fw 0.12, attention out-norm ρ −0.31). 2B-Base gives the same
+  numbers (A_log ρ −0.129 in both, same per-layer pattern), so these are shared head traits, not an order.
+- **Heads and channels are the same ones in both models.** At the same layer and index, 0.8B and 2B-Base match on
+  every head parameter whose shape agrees: DeltaNet conv kernels cosine 0.978 per channel (min layer 0.935; 6,144
+  channels; shuffled channels −0.003), dt_bias r 0.989, A_log 0.977, per-head norm profiles 0.94–0.98 (best of 2,000
+  random head orders 0.78–0.82), RMSNorm weights of q/k/DeltaNet heads 0.85–0.92 (other layers ≤ 0.13). Release vs
+  0.8B-Base: 1.000 everywhere. The kernels are trained, far from their init (std 0.07–0.18 vs 0.29 for the uniform
+  init; kurtosis 4–48 vs −1.2) and differ between the models by 25–45% of their norm, yet keep the same shape channel
+  by channel. A shared random seed alone does not give that; a shared training history does. **0.8B-Base and
+  2B-Base descend from one trained parent** (or one from the other), contrary to Result 10's "convergent learning"
+  option.
+- **Head projections match through the residual spaces.** With the embedding-fitted map (2,048 → 1,024, R² 0.52;
+  singular values 0.23–2.14, not a scaled rotation), every 0.8B head projection row matches the mapped 2B row at the
+  same index (median cosine: qkv 0.18, z 0.23, q 0.19, k 0.17, v 0.42, DeltaNet out 0.24, o_proj 0.36; shuffled 0.00;
+  best of 512 other rows 0.10–0.28). A map fitted on the head projections of the even layers alone predicts the odd
+  layers at the same index, and the reverse (held-out median cosine: qkv 0.42–0.43, z 0.47–0.48, DeltaNet out
+  0.45–0.48, q 0.47, k 0.30, v 0.67, o 0.48; the same fit with rows shuffled before fitting: 0.00–0.04). One map
+  ties the two residual spaces in every layer. It is channel-concentrated: the largest 2B channel holds a median 19%
+  of each 0.8B channel's energy (90th percentile 0.51; chance 0.0005).
+- **Residual channels and MLP neurons are the parent's units, reordered** (`ancestry_units.py`, map fitted on the
+  head projections of all 24 layers; no MLP weights used in the fit). Residual: 1,011 of 1,024 0.8B channels pick
+  distinct 2B channels; the matched 2B channel's mean down_proj row norm tracks the 0.8B channel's at ρ 0.946, and
+  carries 0.8B's index order (ρ with 0.8B index 0.62; own 0.70) although 2B's own index is unordered (matched 2B
+  index vs 0.8B index ρ 0.02). The first quarter of channels maps most cleanly (top-channel share 0.38, then 0.26,
+  0.17, 0.16). MLP, per layer: joint gate/up/down similarity with the mapped 2B neurons, best match median 0.40
+  (0.19–0.48 by layer) vs 0.08 for the 2B layer 12 away; 92% of 0.8B neurons beat that control's 99th percentile
+  (41–53% in layers 0–2, 85–99% elsewhere); 3,518–3,583 of 3,584 matches are distinct. The matched 2B neurons repeat
+  0.8B's index trend in norm product layer by layer (own vs matched ρ across layers: r 0.99, largest gap 0.11),
+  while 2B's index means nothing (ρ 0.00). Low 0.8B indices match their parent best (index vs match quality ρ
+  −0.35 median, −0.04 to −0.73). Which 2B neurons were kept: in layers 17–23 mostly 2B's low-norm half (only 23–30%
+  of matches in its top half by norm product), in layers 3–8 more of the high-norm half (57–71%); in this family
+  high activity goes with low norm (Result 12), so this fits an activity key and not a norm key.
+- **Prose vs math activity ranks (Result 12 key, 32 documents per domain):** agree only 0.53 (median layer; 0.26–0.68,
+  none ≥ 0.85), barely above each domain's agreement with the reversed index (0.46). In layers 18–23 the index
+  predicts the prose ranking as well as the math sample does. The calibration sample is too small to test a corpus
+  mismatch, and −0.52 understates the index-activity link: corrected for sampling noise it is at most about 0.63
+  (median, if the domains share one true ranking).
+- **Reading:** 0.8B-Base was cut from a trained model of 2B-Base's shape: every head kept whole and in place, and
+  1,024 of 2,048 residual channels and 3,584 of 6,144 MLP neurons per layer kept and permuted into an activity-like
+  order, then trained further (both models drifted: conv kernels differ by 25–45%, neuron matches are 0.40, not 1).
+  This is width pruning that sorts by importance before cutting (Minitron; NVIDIA Model Optimizer sorts, SlimQwen,
+  a Qwen-team paper, ranks hidden channels by mean |RMSNorm output|). It overturns Result 10's reading: 0.8B is not
+  an order-preserving subset of 2B-Base, but it is a reordered subset of 2B-Base's units (or of the checkpoint
+  2B-Base came from); Result 10's embedding-fitted map was too noisy to show it. Growth from 0.8B to 2B is excluded
+  (2B has no order to inherit), and so are nested-width training or an initializer as the origin of the order: the
+  order is a permutation of inherited units. Qwen3.5-4B and 9B form a second pair with shared depth and heads (32
+  layers, 16 attention and 32 DeltaNet heads; hidden 2,560 vs 4,096, MLP 9,216 vs 12,288), so 4B is likely cut from
+  a 9B-shaped parent the same way. Open: the key and data (the 2B activity of the kept vs dropped neurons answers
+  it, with forward passes), and when the cut happened.
+
 ### Prefix-utility job (prepared 2026-12-08; ran on Colab, Result 12)
 
 Tests the nested-width reading of Results 9–10 with held-out loss (`10_nll_bytes.py`, fp32, the 500 documents of
@@ -371,6 +429,30 @@ norm mask sits inside the prefix at or below chance (0.27 / 0.45 / 0.71 vs 0.25 
 rise with index in layers 12–23 (Result 7), so prefix vs norm separates "first neurons" from "large neurons".
 Not run: a forward pass on a pruned arm (local transformers 4.57 cannot load Qwen3.5; compact arms of session 2
 loaded fine in `10_nll_bytes.py` on Kaggle).
+
+## Harness v7 (2026-12-09): which key made the sort, and when (accepted, 1 round)
+
+`runs/research-2026-12-08T23-23-54-826Z-6i9w3C/report.md` (topic `topics/weight-relationships-v7.txt`). Drafted by
+Codex; Claude and Codex both voted ready.
+- **Hypothesis:** 0.8B-Base had an activity-related order by Base release; mean |post-SwiGLU| is the first MLP key to
+  test and mean |RMSNorm output| averaged over layers (SlimQwen's key) the first residual key. A score-based
+  permutation at construction (on a wider parent, or at the final width) ranks first; weak nested-width training,
+  an index-dependent initializer or learning rate, and an export-time permutation stay possible. rho -0.52 is no
+  training clock. Strongest dissent: a late, function-preserving sort on a different key or corpus (image tokens are
+  untested) needs no long recovery.
+- **Sources:** SlimQwen (Qwen team, arXiv 2605.08738) ranks hidden channels by mean |RMSNorm output| on 1,024
+  samples; NVIDIA Model Optimizer sorts before cutting (PR #361), Sheared-LLaMA keeps original order; Minitron's best
+  aggregation varies by validation set. No Qwen card names a parent.
+- **Plan:** CPU: prose-math rank agreement (done, Result 13: too noisy to decide); head and residual tests (done,
+  Result 13). GPU (2.0 T4-h, after experiment 1): (3) key and corpus screen, 1.0 T4-h: prose, math, code and Chinese,
+  32 windows each with discovery and confirmation halves; mean |a|, RMS, max, |a x grad|, |a| x down norm, gate-only
+  and up-only, heads and residual channels; a winner needs a median lead >= 0.05 and a paired bootstrap bound > 0.
+  (4) frozen-cut replay, 0.5 T4-h: virtually cut each MLP by mean |a| to 2,688 or 1,792 and rescore without
+  training; downstream rank agreement near 0.52 means a cut alone can produce the observed rho. (5) code-key
+  transfer, 0.5 T4-h: code-calibrated activity mask vs prefix at 1,792 on prose and math.
+- **Not in the plan, from the review:** Sheared-LLaMA-1.3B pruned vs continued checkpoints would measure how much an
+  activity rank survives 50B tokens; it runs on the laptop (Llama loads in transformers 4.57) but needs two
+  downloads.
 
 ## Harness v6 (2026-12-08): origin of the ordering, review of the prefix-utility test (accepted, 2 rounds)
 
