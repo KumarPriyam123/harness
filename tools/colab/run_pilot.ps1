@@ -7,8 +7,9 @@
 # every 5 minutes (which also keeps the VM's kernel active), downloads partial results every 20 minutes, and the
 # final results at the end, into results_local/colab/<yyyyMMdd-HHmm>/. The laptop must stay awake meanwhile.
 # Stopping this script early leaves the VM running; stop it with: & .\tools\colab\colab.ps1 stop -s <session>
+#   & .\tools\colab\run_pilot.ps1 -From <zip> -Only 'w_key,dense:g24'                    # run only these queue jobs
 param([string]$Session = 'pilot', [string]$Gpu = 'T4', [string]$From = '', [double]$DeadlineH = 11.2,
-      [int]$PollSec = 300, [string]$Attach = '')
+      [int]$PollSec = 300, [string]$Attach = '', [string]$Only = '')
 # Not 'Stop': in Windows PowerShell 5.1 that turns any redirected stderr line of a native program into an error.
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -35,7 +36,9 @@ if ($Attach) {
     Invoke-Colab upload -s $Session tools/colab/.tmp/scripts.zip /content/scripts.zip
     Invoke-Colab upload -s $Session tools/colab/.tmp/results.zip /content/results.zip
     Invoke-Colab upload -s $Session tools/colab/.tmp/pilot_run.py /content/pilot_run.py
+    if ($Only -notmatch '^[\w:,]*$') { throw "-Only takes comma-separated job ids: $Only" }
     $started = Get-Remote ("import subprocess; subprocess.run('rm -f /content/results_final.zip; PILOT_DEADLINE_H=$DeadlineH " +
+        "PILOT_ONLY=$Only " +
         "nohup python -u /content/pilot_run.py > /content/pilot_run.log 2>&1 & echo `$! > /content/pilot_run.pid', " +
         "shell=True); print('started, pid', open('/content/pilot_run.pid').read().strip())")
     Log $started

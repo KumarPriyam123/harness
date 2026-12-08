@@ -1,0 +1,132 @@
+{
+ "base08b": {
+  "gate[0,256)": {
+   "near": 0.0648,
+   "far": 0.0553,
+   "gap": 0.0095,
+   "layers_gap_pos": 22,
+   "ratio": 1.17
+  },
+  "gate[256,1024)": {
+   "near": 0.0369,
+   "far": 0.0365,
+   "gap": 0.0004,
+   "layers_gap_pos": 16,
+   "ratio": 1.01
+  },
+  "gate[1024,n)": {
+   "near": 0.037,
+   "far": 0.0367,
+   "gap": 0.0003,
+   "layers_gap_pos": 16,
+   "ratio": 1.01
+  },
+  "up[0,256)": {
+   "near": 0.0451,
+   "far": 0.042,
+   "gap": 0.003,
+   "layers_gap_pos": 20,
+   "ratio": 1.07
+  },
+  "up[256,1024)": {
+   "near": 0.0321,
+   "far": 0.0318,
+   "gap": 0.0003,
+   "layers_gap_pos": 14,
+   "ratio": 1.01
+  },
+  "up[1024,n)": {
+   "near": 0.0284,
+   "far": 0.028,
+   "gap": 0.0003,
+   "layers_gap_pos": 18,
+   "ratio": 1.01
+  },
+  "down[0,256)": {
+   "near": 0.0362,
+   "far": 0.0342,
+   "gap": 0.0019,
+   "layers_gap_pos": 19,
+   "ratio": 1.06
+  },
+  "down[256,1024)": {
+   "near": 0.028,
+   "far": 0.0277,
+   "gap": 0.0003,
+   "layers_gap_pos": 15,
+   "ratio": 1.01
+  },
+  "down[1024,n)": {
+   "near": 0.029,
+   "far": 0.0288,
+   "gap": 0.0001,
+   "layers_gap_pos": 15,
+   "ratio": 1.0
+  }
+ },
+ "base2b": {
+  "gate[0,256)": {
+   "near": 0.0238,
+   "far": 0.0235,
+   "gap": 0.0003,
+   "layers_gap_pos": 16,
+   "ratio": 1.01
+  },
+  "gate[256,1024)": {
+   "near": 0.0238,
+   "far": 0.0238,
+   "gap": 0.0001,
+   "layers_gap_pos": 12,
+   "ratio": 1.0
+  },
+  "gate[1024,n)": {
+   "near": 0.0238,
+   "far": 0.0239,
+   "gap": -0.0001,
+   "layers_gap_pos": 11,
+   "ratio": 1.0
+  },
+  "up[0,256)": {
+   "near": 0.0194,
+   "far": 0.0194,
+   "gap": 0.0,
+   "layers_gap_pos": 11,
+   "ratio": 1.0
+  },
+  "up[256,1024)": {
+   "near": 0.0195,
+   "far": 0.0193,
+   "gap": 0.0002,
+   "layers_gap_pos": 16,
+   "ratio": 1.01
+  },
+  "up[1024,n)": {
+   "near": 0.0194,
+   "far": 0.0195,
+   "gap": -0.0,
+   "layers_gap_pos": 9,
+   "ratio": 1.0
+  },
+  "down[0,256)": {
+   "near": 0.0191,
+   "far": 0.0189,
+   "gap": 0.0002,
+   "layers_gap_pos": 15,
+   "ratio": 1.01
+  },
+  "down[256,1024)": {
+   "near": 0.0191,
+   "far": 0.0191,
+   "gap": -0.0,
+   "layers_gap_pos": 12,
+   "ratio": 1.0
+  },
+  "down[1024,n)": {
+   "near": 0.0191,
+   "far": 0.0191,
+   "gap": -0.0,
+   "layers_gap_pos": 12,
+   "ratio": 1.0
+  }
+ }
+}

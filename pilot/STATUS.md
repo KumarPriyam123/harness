@@ -270,6 +270,42 @@ file without memory-mapping it (mapping fails on this laptop: "paging file is to
   reported prefix concentration (first half of each MLP: perplexity 8.6 vs 60–91 for random halves); testing it
   needs forward passes (v5 step 6, prefix utility at widths 896/1792/2688), i.e. GPU or a newer local stack.
 
+### Result 11: no weight trace of cohort growth (laptop CPU, weights only; 2026-12-08)
+
+Harness v6 CPU step 3. `results_local/weights/cohort.py` (output `cohort.json`) asks whether 0.8B-Base's MLP was
+grown in cohorts, which would also explain its index ordering (late neurons train less), on 0.8B-Base, the release
+(models/base) and 2B-Base (no index ordering, Result 10). Checked on synthetic weights first: planted twins (with
+sign-flipped up/down) and planted blocks are found at their true positions.
+- **Copy growth (split neurons stay twins):** joint similarity J = min(cos gate, |cos up|, sign(cos up)·cos down)
+  per neuron pair. The largest J per layer beats a null that permutes up rows and down columns relative to gate rows
+  in all 24 layers of every model (Westfall-Young familywise p = 0.001, the floor at 1,000 permutations; a stricter
+  null that keeps each neuron's up/down pair together: p = 0.002, 16/24 layers in 0.8B, 19/24 in 2B). Max J is
+  0.23–0.55 per layer in 0.8B (median 0.30; null median 0.12) and 0.21–0.48 in 2B (median 0.27; null 0.09).
+  Near-duplicates are absent: 1 pair with J ≥ 0.5 in 0.8B (layer 23), none in 2B, none ≥ 0.8 anywhere. **The
+  pre-registered criterion (familywise p < 0.05) is met, but it is met equally by 2B-Base**, so this null
+  detects ordinary shared features of trained SwiGLU neurons, not copying. Reading: no evidence of copy growth;
+  copies erased by long training (or growth without copying) stay possible.
+- **Index pattern of the top 20 pairs per layer:** in 0.8B they sit at low indices (79% have both neurons in the
+  first half vs 26% in 2B) and close together (21% within 64 indices vs 3% in 2B; chance 3.6% / 2.1%). No pair is
+  a multiple of 512 or of n/2 apart. Down-norm ratio median 0.90 (2B 0.92): nothing like a split's shared norm.
+- **Block assembly (neurons added in blocks of 512):** six layer-averaged profiles over a boundary b (local |cos|
+  contrast of same-side vs straddling pairs, 64 neurons a side, for gate rows, up rows and down columns; step in
+  mean log norm across b for the same three). At b = 512k vs 834 shifted boundary sets (32 ≤ |s| ≤ 448): max-T
+  familywise p = 0.60 (0.8B-Base), 0.70 (release), 0.085 (2B-Base; gate contrast alone p = 0.02). No block
+  structure. Exploratory periods 256, 896 and 1,024: nothing in 0.8B (smallest p 0.056, down contrast at 896).
+  The highest profile peaks in 0.8B all fall in the first ~400 indices, where the ordering is steepest.
+- **Exploratory follow-up** (`cohort_neighbors.py`, `cohort_neighbors.json`): mean |cos| of index neighbours
+  (d = 1..8) vs partners 32+ indices away in the same region. 0.8B's first 256 neurons are more alike as a group
+  (gate |cos| 0.055 vs 0.037 beyond 1,024), with a small extra neighbour effect inside that region (gate 1.17×,
+  22/24 layers; up 1.07×; down 1.06×); a smooth trend within the region could produce it. Beyond index 256: none
+  (1.00–1.01×, about half the layers). 2B-Base: none anywhere. A first, partner-1,024-away version showed 1.4–1.8×
+  for the first 256, which was this region effect, not adjacency.
+- **Release = base:** the twin numbers repeat in the release to the second decimal; its block test is null too.
+- **Reading:** neither copy growth nor block assembly left a trace in the weights. The 0.8B index has one feature
+  2B lacks beyond the norm order: its first few hundred neurons form a more mutually aligned group. That fits a
+  sort (or nested-width training) that puts a distinct population first, and leaves "grown by learned growth" or
+  "no growth" open. The prefix-utility and activity-key jobs (now on Colab, below) test the nested-width reading.
+
 ### Prefix-utility job (prepared 2026-12-08; runs in the next Kaggle session)
 
 Tests the nested-width reading of Results 9–10 with held-out loss (`10_nll_bytes.py`, fp32, the 500 documents of
@@ -311,7 +347,13 @@ Codex both voted ready.
   nested-width training, possibly after the same sort (DynaBERT sorts, then trains nested widths). Weights cannot
   date the sort; that needs an intermediate checkpoint or the recipe. Excluded by our data: post-training, and a
   prefix, order-preserving subset or norm-ranked cut of 2B-Base. Growth (Net2Net-style or appended units) is ranked
-  lower: no positive cohort evidence yet.
+  lower: no positive cohort evidence (Result 11: no twins beyond what 2B-Base also has, no 512-blocks).
+- **Running (2026-12-08 17:18 UTC):** the 27 width jobs (18 width arms, `w_key`, `dense:g24`, the 6 activity arms,
+  `w_screen`; ~4.5 T4-h) on a free Colab T4: `tools/colab/run_pilot.ps1 -From
+  results_local/colab/20261207-0738/results_partial.zip -Only <ids>` (new `-Only` switch), results into
+  `results_local/colab/20261208-2243/`. The Kaggle interactive session (still queued, ~390) got `modelred-s4` v6,
+  whose `defer_jobs.txt` (Kaggle dataset only, not in `pilot/`) makes `run_queue.py` put those 27 jobs last, so
+  Kaggle runs x1 and C1 jobs first and does not repeat them unless it has time left.
 - **Prefix test:** keep the registered readings, but report them as performance patterns: beating norm at three
   widths cannot identify nesting, and the 1/2 and 1/3 points have no known historical meaning. Keep norm and random.
 - **Next-session additions (2.0 T4-h, freeze before viewing losses):** (1) a sort key: per-neuron mean |post-SwiGLU

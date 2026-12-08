@@ -84,6 +84,13 @@ def main():
     args = ap.parse_args()
 
     jobs = [j for j in JOBS if args.only is None or j[0] in args.only]
+    # defer_jobs.txt next to this script (one job id per line): those jobs go to the end, in their own order.
+    # Used when another machine runs them at the same time (e.g. Colab takes the width jobs while Kaggle runs).
+    defer_file = Path(__file__).with_name("defer_jobs.txt")
+    if defer_file.exists():
+        defer = {s.strip() for s in defer_file.read_text().splitlines() if s.strip() and not s.startswith("#")}
+        jobs = [j for j in jobs if j[0] not in defer] + [j for j in jobs if j[0] in defer]
+        print(f"deferred to the end ({defer_file.name}): {sum(j[0] in defer for j in jobs)} jobs", flush=True)
     logs = Path(os.environ.get("PILOT_RESULTS", "results")) / "logs"
     logs.mkdir(parents=True, exist_ok=True)
     lock = threading.Lock()

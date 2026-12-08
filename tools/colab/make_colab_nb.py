@@ -37,7 +37,9 @@ queue = code('''
 # /content/results_partial.zip so progress can be downloaded while this cell runs. Per-job logs: results/logs/*.log
 import subprocess, time
 DEADLINE_H = float(os.environ.get('PILOT_DEADLINE_H', '11.2'))
-proc = subprocess.Popen(f'python run_queue.py --t0 {T0} --deadline-h {DEADLINE_H} --gpus {GPUS}', shell=True,
+ONLY = os.environ.get('PILOT_ONLY', '').replace(',', ' ').strip()  # comma-separated job ids: run only these
+proc = subprocess.Popen(f'python run_queue.py --t0 {T0} --deadline-h {DEADLINE_H} --gpus {GPUS}'
+                        + (f' --only {ONLY}' if ONLY else ''), shell=True,
                         stdout=open('/content/queue.log', 'w'), stderr=subprocess.STDOUT)
 last = beat = time.time()
 while proc.poll() is None:

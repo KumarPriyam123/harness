@@ -36,6 +36,8 @@ os.kill(old, signal.SIGKILL)  # first, so it does not go on to the analysis cell
 for pat in ("run_queue.py", "run_arm.sh", "12_forced_closure.py", "08_generate.py", "10_nll_bytes.py", "EngineCore"):
     subprocess.run(["pkill", "-9", "-f", pat])
 shutil.copy("/content/pilot_run.log", f"/content/pilot_run.{time.strftime('%H%M')}.log")
-subprocess.run(f"rm -f /content/results_final.zip; PILOT_DEADLINE_H={deadline_h} nohup python -u /content/pilot_run.py "
+only = os.environ.get("PILOT_ONLY", "")
+subprocess.run(f"rm -f /content/results_final.zip; PILOT_DEADLINE_H={deadline_h} PILOT_ONLY={only} "
+               "nohup python -u /content/pilot_run.py "
                "> /content/pilot_run.log 2>&1 & echo $! > /content/pilot_run.pid", shell=True)
 print(f"{time.ctime()}: switched, new run pid {open('/content/pilot_run.pid').read().strip()}", flush=True)
