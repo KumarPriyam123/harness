@@ -1,0 +1,35 @@
+{
+ "cuts": [
+  768,
+  896,
+  1024
+ ],
+ "background": [
+  0,
+  703,
+  1088,
+  1663
+ ],
+ "n_random": 39,
+ "thresholds": {
+  "mde_max": 0.005,
+  "power_min": 0.8,
+  "shift": 0.005,
+  "band": 0.01,
+  "no_tier_d_upper": 0.005
+ },
+ "pilot": {
+  "docs": 24,
+  "mean_d": -0.005988616551043831,
+  "sd_by_domain": {
+   "prose": 0.01755611696731375,
+   "math_prose": 0.03839773044294172
+  },
+  "se_screen": 0.005277610352557205,
+  "mde": 0.013141249777867441,
+  "simulated_power": 0.2905,
+  "powered": false
+ },
+ "screen": null,
+ "reading": "underpowered: screen skipped, use the generation check (g24)"
+}

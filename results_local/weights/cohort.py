@@ -1,8 +1,9 @@
 """CPU, weights only: was the 0.8B MLP grown in cohorts? (harness v6 CPU step 3, 2026-12-08)
 
-Result 9: the MLP neuron index of Qwen3.5-0.8B-Base is ordered (norm falls with index); Result 10: 2B-Base has no
-ordering and 0.8B-Base is not a cut of it. One way an index gets ordered is growth: train narrow, add neurons later
-(the late ones train less). Two growth styles leave traces this script looks for, per layer:
+Results 6 and 9: the MLP neuron index of Qwen3.5-0.8B-Base is ordered (activation importance falls, weight norm
+rises with index); Result 10: 2B-Base has no ordering and 0.8B-Base is not a cut of it. One way an index gets ordered
+is growth: train narrow, add neurons later (cohorts added at different times end up different). Two growth styles
+leave traces this script looks for, per layer:
 
 1. Copy growth (split a neuron into two): twins whose gate rows, up rows and down columns all stay parallel.
    J_ij = min(cos_gate, |cos_up|, sign(cos_up) * cos_down) (an up/down sign flip is the same function).

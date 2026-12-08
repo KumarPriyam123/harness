@@ -273,9 +273,9 @@ file without memory-mapping it (mapping fails on this laptop: "paging file is to
 ### Result 11: no weight trace of cohort growth (laptop CPU, weights only; 2026-12-08)
 
 Harness v6 CPU step 3. `results_local/weights/cohort.py` (output `cohort.json`) asks whether 0.8B-Base's MLP was
-grown in cohorts, which would also explain its index ordering (late neurons train less), on 0.8B-Base, the release
-(models/base) and 2B-Base (no index ordering, Result 10). Checked on synthetic weights first: planted twins (with
-sign-flipped up/down) and planted blocks are found at their true positions.
+grown in cohorts, which could also explain its index ordering (cohorts added at different times end up
+different), on 0.8B-Base, the release (models/base) and 2B-Base (no index ordering, Result 10). Checked on synthetic
+weights first: planted twins (with sign-flipped up/down) and planted blocks are found at their true positions.
 - **Copy growth (split neurons stay twins):** joint similarity J = min(cos gate, |cos up|, sign(cos up)·cos down)
   per neuron pair. The largest J per layer beats a null that permutes up rows and down columns relative to gate rows
   in all 24 layers of every model (Westfall-Young familywise p = 0.001, the floor at 1,000 permutations; a stricter
@@ -306,7 +306,54 @@ sign-flipped up/down) and planted blocks are found at their true positions.
   sort (or nested-width training) that puts a distinct population first, and leaves "grown by learned growth" or
   "no growth" open. The prefix-utility and activity-key jobs (now on Colab, below) test the nested-width reading.
 
-### Prefix-utility job (prepared 2026-12-08; runs in the next Kaggle session)
+### Result 12: the prefix is mostly the high-activity neurons; an activity ranking beats it (Colab T4; 2026-12-08)
+
+The prefix-utility job and the harness v6 additions (below), run on Colab (1.1 h). Held-out loss on the 500
+documents (`10_nll_bytes.py`, fp32; dense 0.650 nats/byte, token perplexity 9.05); MLP neurons kept per layer at
+width w, all others zeroed. Reports: `results_local/width_colab_20261208/` (report.md, summary.json,
+activity_key.json, boundary.md).
+
+| nats/byte (token ppl) | w = 896 | w = 1,792 | w = 2,688 |
+|---|---|---|---|
+| prefix (first w) | 1.136 (47) | 0.941 (24) | 0.786 (14) |
+| act (top w by mean \|activation\|, 64 fresh docs) | 1.084 (39) | 0.878 (20) | 0.743 (12) |
+| actm (random, matched to the prefix's activity deciles; 3 draws) | | 0.958 (0.947–0.977) | |
+| random (3 draws) | 2.247 (2,138) | 1.443 (135) | 0.926 (23) |
+| norm (top w by ‖gate‖·‖up‖·‖down‖) | 2.727 | 1.682 | 1.156 |
+| suffix (last w) | 4.039 | 3.729 | 2.799 |
+
+- **Prefix vs random, norm, suffix:** prefix − random −1.11 / −0.50 / −0.14 nats/byte (95% intervals within
+  ±0.04), both domains. The top-weight-norm mask is worse than random at every width (+0.48 / +0.24 / +0.23; weight
+  norm rises with index, Result 6) and the suffix is far worse. Registered verdict (rule fixed before the data):
+  **nested-width** (prefix beats norm and every random draw at all widths). Harness v6 warned this rule is a
+  performance pattern only; the addendum below is the sharper test. The blog's numbers do not reproduce in level
+  (first half: token ppl 24 here vs 8.6 there; random halves 135 vs 60–91; other texts), only in direction.
+- **Activity explains most of the prefix (registered addendum):** a mask ranked by measured activity beats the prefix
+  at every width: act − prefix −0.052 / −0.063 / −0.042 (simultaneous 98.3% intervals; upper bounds −0.047 / −0.060 / −0.039). Random
+  masks matched to the prefix's activity profile (they replace 39% of its neurons) come within +0.017 of it
+  (interval +0.014 to +0.019), recovering 97% of the prefix's advantage over random at 1,792. Registered reading:
+  **beyond-activity** (lower bound > +0.01), but the remainder is small and all in math prose (+0.053
+  [+0.048, +0.058]; prose −0.001 [−0.004, +0.002]). Caveat: the activity key comes from fresh documents of the same
+  two sources as the held-out set, so act is calibrated in-distribution and the index is not.
+- **Index vs activity (`16_activity_key.py`, 64 documents, 12,423 tokens):** Spearman of index with mean
+  |activation| median −0.52 per layer (−0.29 to −0.65), the same on prose and math (−0.46 each); the top half by
+  activity overlaps the first half by 0.70 (chance 0.50). Export-sort check: 0/24 layers reach ρ ≤ −0.90, and act ≠
+  prefix within ±0.01, so the index is not a sort by this activity key. Residual stream: mean |h| falls with
+  dimension index too (ρ median −0.71 over the 24 block outputs; −0.57 to −0.79 for outputs 3–23, −0.30 after
+  the last block, 0.02 for the embeddings).
+- **Generation check (24 MATH level 1–2 problems, greedy, 384 tokens):** dense 12/24, half prefix 2/24 (loop at
+  end 92%, cap 100%), half by activity 1/24 (loop 75%). Gaps dense − prefix +0.42 [+0.17, +0.63], dense − act
+  +0.46 [+0.21, +0.71], prefix − act +0.04 [0.00, +0.13]. Half width breaks generation whichever half is kept;
+  the loss ranking does not show up here.
+- **Boundary screen at index 896:** variance pilot MDE 0.013 nats/byte (target ≤ 0.005), simulated power 0.29:
+  underpowered by the fixed rule, screen skipped.
+- **Reading:** the index is a noisy activity sort (ρ ≈ −0.5), and most of the prefix's value is that it holds the
+  high-activity neurons. Nested-width training would make the first w neurons the best width-w subnetwork; here a
+  data-ranked selection beats them at every width, which counts against strong nested training (weaker forms, or a
+  sort by a different importance measure at construction, stay possible). The small math-only remainder is the one
+  thing the activity profile does not explain. Generation at half width fails either way.
+
+### Prefix-utility job (prepared 2026-12-08; ran on Colab, Result 12)
 
 Tests the nested-width reading of Results 9–10 with held-out loss (`10_nll_bytes.py`, fp32, the 500 documents of
 `data/heldout_text.jsonl`). `14_width_masks.py` writes 18 MLP masks: at widths 896, 1792 and 2688, keep the first
@@ -347,13 +394,16 @@ Codex both voted ready.
   nested-width training, possibly after the same sort (DynaBERT sorts, then trains nested widths). Weights cannot
   date the sort; that needs an intermediate checkpoint or the recipe. Excluded by our data: post-training, and a
   prefix, order-preserving subset or norm-ranked cut of 2B-Base. Growth (Net2Net-style or appended units) is ranked
-  lower: no positive cohort evidence (Result 11: no twins beyond what 2B-Base also has, no 512-blocks).
-- **Running (2026-12-08 17:18 UTC):** the 27 width jobs (18 width arms, `w_key`, `dense:g24`, the 6 activity arms,
-  `w_screen`; ~4.5 T4-h) on a free Colab T4: `tools/colab/run_pilot.ps1 -From
-  results_local/colab/20261207-0738/results_partial.zip -Only <ids>` (new `-Only` switch), results into
-  `results_local/colab/20261208-2243/`. The Kaggle interactive session (still queued, ~390) got `modelred-s4` v6,
-  whose `defer_jobs.txt` (Kaggle dataset only, not in `pilot/`) makes `run_queue.py` put those 27 jobs last, so
-  Kaggle runs x1 and C1 jobs first and does not repeat them unless it has time left.
+  lower: no positive cohort evidence (Result 11: no twins beyond what 2B-Base also has, no 512-blocks). Result 12
+  weighs against strong nested-width training: an activity-ranked half beats the index prefix at every width, and
+  the prefix's value is mostly its share of high-activity neurons (index–activity ρ ≈ −0.5).
+- **Ran (2026-12-08 17:18–18:25 UTC, Result 12):** the 27 width jobs (18 width arms, `w_key`, `dense:g24`, the 6
+  activity arms, `w_screen`) on a free Colab T4 in 1.1 h (estimate was 4.5 T4-h): `tools/colab/run_pilot.ps1 -From
+  results_local/colab/20261207-0738/results_partial.zip -Only <ids>` (new `-Only` switch), output
+  `results_local/colab/20261208-2243/results.zip` (reports copied to `results_local/width_colab_20261208/`). The
+  queued Kaggle interactive session got `modelred-s4` v6 (`defer_jobs.txt`, Kaggle dataset only: `run_queue.py`
+  puts those 27 jobs last) and then v7 (adds `results_colab2.zip` = the Colab results, so its restore step finds
+  them and `run_arm.sh` skips the 27 jobs). Kaggle queue position stuck at 388 from 17:59 to 18:48 UTC.
 - **Prefix test:** keep the registered readings, but report them as performance patterns: beating norm at three
   widths cannot identify nesting, and the 1/2 and 1/3 points have no known historical meaning. Keep norm and random.
 - **Next-session additions (2.0 T4-h, freeze before viewing losses):** (1) a sort key: per-neuron mean |post-SwiGLU
