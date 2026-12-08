@@ -31,6 +31,8 @@ PRESETS = {
     "c3": dict(thinking=False, temperature=1.0, top_p=1.0, top_k=20, presence_penalty=2.0, max_tokens=32768),
     "c1": dict(thinking=True, temperature=0.6, top_p=0.95, top_k=20, presence_penalty=1.5, max_tokens=32768),
     "facts": dict(thinking=False, temperature=1.0, top_p=1.0, top_k=20, presence_penalty=2.0, max_tokens=256),
+    # Width test generation check (harness v6 addendum): greedy, thinking off, 384 new tokens, on data/gen24.jsonl.
+    "g384": dict(thinking=False, temperature=0.0, top_p=1.0, top_k=20, presence_penalty=0.0, max_tokens=384),
 }
 MATH_SUFFIX = "\nPlease reason step by step, and put your final answer within \\boxed{}."
 FACT_SUFFIX = "\nAnswer with only the answer, no explanation."

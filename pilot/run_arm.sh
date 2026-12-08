@@ -14,12 +14,18 @@
 #   C1 (default 0)                 1 = add the 64-item thinking-on (C1) set to STEPS
 #   SAMPLES (default 2)            draws per math item under C3
 #   MATH_DATA (default data/math_dev.jsonl), FACTS_DATA (default data/facts_dev.jsonl)
-#   Width-test arms w_<prefix|suffix|norm|rand><width>[s<seed>] keep that MLP mask (14_width_masks.py writes it
-#   on first use); run them with STEPS=nll.
+#   Width-test arms w_<prefix|suffix|norm|rand|act|actm><width>[s<seed>] keep that MLP mask (14_width_masks.py
+#   writes it on first use; act/actm need the activity key); run them with STEPS=nll, plus g24 for the 24-prompt
+#   greedy generation check (also on dense). Pseudo-arms: w_key (16_activity_key.py), w_screen
+#   (17_boundary_screen.py); both use the dense model and write to results/width/.
 #   DTYPE (default float16)        vLLM's FlashInfer norm needs fp16/bf16; T4 has no bf16. Same dtype for every arm
 set -euo pipefail
 ARM="$1"; GPU="$2"; KEEP="${3:-}"
 export CUDA_VISIBLE_DEVICES="$GPU"
+case "$ARM" in  # width-test pseudo-arms: one script each, no arm of their own
+  w_key)    [ -f "${PILOT_RESULTS:-results}/width/activity_key.pt" ] || python 16_activity_key.py; exit 0 ;;
+  w_screen) [ -f "${PILOT_RESULTS:-results}/width/boundary.json" ] || python 17_boundary_screen.py; exit 0 ;;
+esac
 R="${PILOT_RESULTS:-results}"; W="${PILOT_WORK:-work}"
 M="$R/masks"
 SAMPLES="${SAMPLES:-2}"; DTYPE="${DTYPE:-float16}"
@@ -55,9 +61,13 @@ gen() {  # gen PRESET DATA SAMPLES
 }
 
 ARM_DIR="$W/arms/$ARM"
-if [[ "$ARM" == w_* ]]; then  # width-test arms only score loss: skip the build when it is done
-  if [ -f "$R/nll/$ARM.json" ]; then echo "skip $ARM (nll exists)"; exit 0; fi
-  [ -f "$M/$ARM.json" ] || python 14_width_masks.py
+G24="$R/gen/${ARM}__g384__gen24.jsonl"
+if [[ "$ARM" == w_* ]]; then  # width-test arms only score loss (and g24): skip the build when that is done
+  if [ -f "$R/nll/$ARM.json" ] && { ! has g24 || [ -f "$G24" ]; }; then echo "skip $ARM (done)"; exit 0; fi
+  if [ ! -f "$M/$ARM.json" ]; then
+    if [[ "$ARM" == w_act* ]]; then python 14_width_masks.py --families act,actm
+    else python 14_width_masks.py --families prefix,suffix,norm,rand; fi
+  fi
 fi
 if [ ! -f "$ARM_DIR/model.safetensors" ]; then
   python 06_build_arm.py --name "$ARM" $FLAGS
@@ -69,6 +79,7 @@ fi
 if has c3; then gen c3 "$MATH_DATA" "$SAMPLES"; fi
 if has facts; then gen facts "$FACTS_DATA" 1; fi
 if has c1; then gen c1 data/math_c1_subset.jsonl 1; fi
+if has g24; then [ -f data/gen24.jsonl ] || python width_common.py gen24; gen g384 data/gen24.jsonl 1; fi
 if has x1forced; then python 12_forced_closure.py --arm "$ARM" --mode forced --dtype "$DTYPE"; fi
 if has x1forcedlong; then python 12_forced_closure.py --arm "$ARM" --mode forcedlong --dtype "$DTYPE"; fi
 if has x1free; then

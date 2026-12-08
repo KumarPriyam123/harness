@@ -292,7 +292,20 @@ loaded fine in `10_nll_bytes.py` on Kaggle).
 ## Harness v6 (2026-12-08): origin of the ordering, review of the prefix-utility test (accepted, 2 rounds)
 
 `runs/research-2026-12-08T10-22-26-313Z-lmRFjz/report.md` (topic `topics/weight-relationships-v6.txt`). Claude and
-Codex both voted ready. Not yet acted on.
+Codex both voted ready.
+- **Built (2026-12-08), queued after the 18 width jobs, rules fixed in the scripts before any data:**
+  `16_activity_key.py` (`w_key`: mean |post-SwiGLU|, RMS, RMS × down norm on 64 fresh documents; residual audit;
+  weight-side export-sort check); `14_width_masks.py --families act,actm` (activation-ranked at 896/1,792/2,688;
+  three activity-decile-matched masks at 1,792, with share of the prefix replaced and key imbalance);
+  `17_boundary_screen.py` (`w_screen`: in-memory masks, background 0–703 + 1,088–1,663 per Claude's fix (a);
+  24-document variance pilot with MDE and simulated power; 46-arm screen only if powered); a 24-problem greedy
+  generation check (`g24`, preset `g384`, MATH levels 1–2 from math_test) on dense, `w_prefix1792`, `w_act1792`.
+  `15_width_report.py` now resamples within domain, reports both domains, and adds the activity reading
+  (near-identical / beyond-activity / activity-sufficient / inconclusive), ranked-mask equivalence with
+  simultaneous intervals, the generation table and the boundary result. Fresh documents (`width_common.py`):
+  WikiText-103 test paragraphs from 364 and MATH-500 solutions from 201 on (disjoint from the held-out set).
+  Tested locally with a fake model and synthetic losses; not run on Qwen3.5 yet. Not built: the CPU steps, the
+  residual-channel test and the sibling keys (later sessions).
 - **Origin (open):** leading hypothesis is that construction put useful neurons early and long training followed
   (importance-sorted pruning or packing of a wider model, or a sort at the final width); the strongest rival is
   nested-width training, possibly after the same sort (DynaBERT sorts, then trains nested widths). Weights cannot

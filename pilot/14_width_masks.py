@@ -13,11 +13,17 @@ Per width w and layer, masks keep w of the `inter` neurons:
     suffix   the last w neurons
     norm     top w by ||gate row|| * ||up row|| * ||down column|| (the statistic of Result 9)
     rand     uniform random w (one mask per seed; same seed -> same subset in every run)
+  Harness v6 addendum (needs results/width/activity_key.pt from 16_activity_key.py; --families act,actm):
+    act      top w by mean |post-SwiGLU activation| on fresh documents (ties -> lower index)
+    actm     activity-matched random, default w = 1,792 only: per layer, the prefix's count in each activity decile
+             is drawn uniformly from that decile (one mask per seed). Meta records the share of the prefix
+             replaced and the mean-key imbalance against the prefix.
 
 Writes <results>/masks/w_<family><width>[s<seed>].json in the step-5 format (06_build_arm.py --mask), so the
 arm of the same name is `bash run_arm.sh w_prefix896 0` with STEPS=nll. Dense only: no edit, no protection.
 
     python 14_width_masks.py [--base <work>/base] [--widths 896,1792,2688] [--seeds 11,22,33]
+                             [--families prefix,suffix,norm,rand | act,actm] [--matched-widths 1792]
 """
 import argparse
 import os
@@ -26,6 +32,7 @@ import random
 from pilot_common import mlp_key, model_dims, read_json, results_dir, weights_path, work_dir, write_json
 
 FAMILIES = ("prefix", "suffix", "norm", "rand")
+KEY_FAMILIES = ("act", "actm")
 
 
 def arm_names(widths, seeds):
@@ -50,8 +57,29 @@ def norm_scores(base_dir, layers):
     return out
 
 
+def activity_key(path=None):
+    """{layer: [mean |activation| per neuron]} from 16_activity_key.py."""
+    import torch
+    path = path or results_dir() / "width" / "activity_key.pt"
+    if not os.path.exists(path):
+        raise SystemExit(f"{path} missing: run 16_activity_key.py first")
+    k = torch.load(path)
+    return {l: k["mean_abs"][i].tolist() for i, l in enumerate(k["layers"])}
+
+
+def mask_meta(keep, width, key):
+    """Share of the index prefix replaced, and mean-key imbalance (mask mean / prefix mean - 1), per layer."""
+    rep, imb = {}, {}
+    for l, k in keep.items():
+        rep[str(l)] = 1 - sum(j < width for j in k) / width
+        km, kp = sum(key[l][j] for j in k) / width, sum(key[l][:width]) / width
+        imb[str(l)] = km / kp - 1
+    return dict(replaced=rep, key_imbalance=imb, replaced_mean=sum(rep.values()) / len(rep),
+                key_imbalance_mean=sum(imb.values()) / len(imb))
+
+
 def keep_sets(family, width, inter, layers, scores=None, seed=None):
-    """{layer: sorted kept indices} for one mask."""
+    """{layer: sorted kept indices} for one mask (scores: weight norms for norm, activity key for act/actm)."""
     if not 0 < width <= inter:
         raise SystemExit(f"width {width} outside 1..{inter}")
     keep = {}
@@ -65,6 +93,18 @@ def keep_sets(family, width, inter, layers, scores=None, seed=None):
             k = sorted(range(inter), key=lambda i: (-s[i], i))[:width]  # ties -> lower index
         elif family == "rand":
             k = random.Random(seed * 1000 + l).sample(range(inter), width)
+        elif family == "act":
+            s = scores[l]
+            k = sorted(range(inter), key=lambda i: (-s[i], i))[:width]
+        elif family == "actm":
+            s = scores[l]
+            rank = {j: r for r, j in enumerate(sorted(range(inter), key=lambda i: (-s[i], i)))}
+            dec = {j: rank[j] * 10 // inter for j in range(inter)}
+            members = [[j for j in range(inter) if dec[j] == d] for d in range(10)]
+            rng = random.Random(seed * 1000 + l + 500)
+            k = []
+            for d in range(10):
+                k += rng.sample(members[d], sum(dec[j] == d for j in range(width)))
         else:
             raise SystemExit(f"unknown family {family}")
         keep[l] = sorted(k)
@@ -77,6 +117,7 @@ def main():
     ap.add_argument("--widths", default="896,1792,2688")
     ap.add_argument("--seeds", default="11,22,33")
     ap.add_argument("--families", default=",".join(FAMILIES))
+    ap.add_argument("--matched-widths", default="1792", help="widths for the actm family")
     args = ap.parse_args()
 
     base_dir = args.base or str(work_dir() / "base")
@@ -86,17 +127,23 @@ def main():
     seeds = [int(s) for s in args.seeds.split(",") if s]
     families = [f for f in args.families.split(",") if f]
     scores = norm_scores(base_dir, layers) if "norm" in families else None
+    key = activity_key() if any(f in KEY_FAMILIES for f in families) else None
+    matched = [int(w) for w in args.matched_widths.split(",") if w]
 
     mdir = results_dir() / "masks"
     mdir.mkdir(parents=True, exist_ok=True)
     written = []
     for w in widths:
         for fam in families:
-            for seed in (seeds if fam == "rand" else [None]):
+            if fam == "actm" and w not in matched:
+                continue
+            for seed in (seeds if fam in ("rand", "actm") else [None]):
                 name = f"w_{fam}{w}" + (f"s{seed}" if seed is not None else "")
-                keep = keep_sets(fam, w, inter, layers, scores, seed)
+                keep = keep_sets(fam, w, inter, layers, key if fam in KEY_FAMILIES else scores, seed)
                 mask = dict(family=f"w_{fam}", width=w, inter=inter, seed=seed,
                             layers={str(l): k for l, k in keep.items()})
+                if key is not None:
+                    mask["meta"] = mask_meta(keep, w, key)
                 path = mdir / f"{name}.json"
                 tmp = path.with_suffix(f".tmp{os.getpid()}")  # two GPUs may run this at once
                 write_json(tmp, mask, indent=None)

@@ -35,6 +35,7 @@ from pathlib import Path
 SCREEN = {"MATH_DATA": "data/math_c1_subset.jsonl", "SAMPLES": "1"}
 WIDTH_ARMS = [f"w_{fam}{w}" for w in (896, 1792, 2688) for fam in ("prefix", "norm", "suffix")] + [
     f"w_rand{w}s{s}" for w in (896, 1792, 2688) for s in (11, 22, 33)]  # names as in 14_width_masks.py
+ACT_ARMS = [f"w_act{w}" for w in (896, 1792, 2688)] + [f"w_actm1792s{s}" for s in (11, 22, 33)]
 JOBS = [
     ("dense:x1forced", "dense", "x1forced", 0.8, [], {}),
     ("dense_edit:x1free", "dense_edit", "x1free", 2.5, [], {}),
@@ -46,7 +47,18 @@ JOBS = [
     # Added 2026-12-08: prefix utility (Harness v5 step 6). Loss only (10_nll_bytes.py, fp32) on MLP-width arms:
     # first / last / top-norm / random w neurons per layer at w = 896, 1792, 2688 (14_width_masks.py). Each arm
     # is built, scored and deleted; a few minutes each. Report: 15_width_report.py.
-    (f"{arm}:nll", arm, "nll", 0.15, [], {}) for arm in WIDTH_ARMS
+    (f"{arm}:nll", arm, "nll g24" if arm == "w_prefix1792" else "nll", 0.15, [], {}) for arm in WIDTH_ARMS
+] + [
+    # Added 2026-12-08, harness v6 addendum (STATUS "Harness v6"): activity sort key (16_activity_key.py), then
+    # activation-ranked masks at all widths and three activity-matched masks at 1,792 (loss only), a 24-prompt
+    # greedy generation check on dense / half prefix / half activity, and the index-896 boundary screen with its
+    # variance pilot (17_boundary_screen.py, in-memory masks, ~0.5 h).
+    ("w_key", "w_key", "key", 0.3, [], {}),
+    ("dense:g24", "dense", "g24", 0.1, [], {}),
+] + [
+    (f"{arm}:nll", arm, "nll g24" if arm == "w_act1792" else "nll", 0.15, ["w_key"], {}) for arm in ACT_ARMS
+] + [
+    ("w_screen", "w_screen", "screen", 0.5, ["w_key"], {}),
 ] + [
     ("dense:c1", "dense", "c1 nll", 3.3, [], {}),                 # done in session 2 (skipped if outputs exist)
     ("dense_edit:c1", "dense_edit", "c1 nll", 2.6, [], {}),       # done in session 2
