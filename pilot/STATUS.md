@@ -289,6 +289,36 @@ rise with index in layers 12–23 (Result 7), so prefix vs norm separates "first
 Not run: a forward pass on a pruned arm (local transformers 4.57 cannot load Qwen3.5; compact arms of session 2
 loaded fine in `10_nll_bytes.py` on Kaggle).
 
+## Harness v6 (2026-12-08): origin of the ordering, review of the prefix-utility test (accepted, 2 rounds)
+
+`runs/research-2026-12-08T10-22-26-313Z-lmRFjz/report.md` (topic `topics/weight-relationships-v6.txt`). Claude and
+Codex both voted ready. Not yet acted on.
+- **Origin (open):** leading hypothesis is that construction put useful neurons early and long training followed
+  (importance-sorted pruning or packing of a wider model, or a sort at the final width); the strongest rival is
+  nested-width training, possibly after the same sort (DynaBERT sorts, then trains nested widths). Weights cannot
+  date the sort; that needs an intermediate checkpoint or the recipe. Excluded by our data: post-training, and a
+  prefix, order-preserving subset or norm-ranked cut of 2B-Base. Growth (Net2Net-style or appended units) is ranked
+  lower: no positive cohort evidence yet.
+- **Prefix test:** keep the registered readings, but report them as performance patterns: beating norm at three
+  widths cannot identify nesting, and the 1/2 and 1/3 points have no known historical meaning. Keep norm and random.
+- **Next-session additions (2.0 T4-h, freeze before viewing losses):** (1) a sort key: per-neuron mean |post-SwiGLU
+  output| (and RMS, RMS × down norm) on 64 calibration documents, 0.6 h; an export sort by that key needs |ρ| ≥ 0.90
+  and top-half overlap ≥ 0.85 in ≥ 20/24 layers (Claude: probably already fails, given the 3% vs 31% pruning
+  gradient; mainly builds the key for step 2). (2) activation-ranked masks at all three widths plus three
+  activity-decile-matched masks at 1,792 holding the prefix's counts, 0.9 h; matched − prefix lower bound > 0.01
+  nats/byte = utility beyond activity. (3) a local jump at index 896 (64-unit flanks at cuts 768/896/1,024 on a
+  fixed background, plus contiguous vs 39 random 448-subsets of 896–1,791 at width 1,344), gated on a CPU
+  variance pilot; else a 24-prompt generation check (dense, half prefix, half activity; cap 384), 0.5 h.
+- **CPU:** upgrade transformers for CPU forwards and the variance pilot; stream 0.8B/2B/4B/9B weight slices for
+  index-profile recurrence across sizes; cohort tests for growth (gate/up neighbours, split down columns, 512-block
+  similarity against shifted boundaries).
+- **Further T4 (≤ 2.9 h):** sibling activity keys (2B/4B/9B); a residual-channel prefix test (512 of 1,024 channels
+  through embeddings, norms and all reads/writes; Claude asks for a 768 arm against a floor effect); prefix vs
+  activity-matched masks in layers 0–11 vs 12–23 only.
+- **Edits:** low-index concentration shows shared location only. Enrichment null: index free, matched within layer
+  on eligibility, dense activity, output contribution and alignment with the edit direction; overlap null also keeps
+  index-band counts and the 64-unit budget; label-dependent selection by joint permutation of both selectors.
+
 ## Harness v5 (2026-12-07): origin of the ordering and a CPU-first plan (provisional at round limit)
 
 `runs/research-2026-12-06T20-18-48-566Z-kmxAaB/report.md`. Codex voted ready, Claude revise.

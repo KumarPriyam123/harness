@@ -1,0 +1,91 @@
+[2026-12-08 15:52:11] waiting until 2026-12-08 15:52 to start: topics/weight-relationships-v6.txt (rounds 2)
+[2026-12-08 15:52:25] codex check 1: OK
+[2026-12-08 15:52:26] starting harness
+Live research | C:\Projects\Harness\runs\research-2026-12-08T10-22-26-313Z-lmRFjz
+
+Independent research
+  claude reported a position and 4 source(s).
+  codex reported a position and 4 source(s).
+
+Round 1 | question
+  claude -> codex  Your ranked-first Kaggle test, at width 1,344, compares the contiguous block 896-1,343 against 39 random 448-draws from band 896-1,791. You say a tie leaves all accounts viable. A prefix win only rejects an index-symmetric schedule inside that band. Your own uncertainty section allows an export-time sort by a behavioural score, and that sort would also break symmetry inside the band. So a prefix win cannot separate 'nested tiers, then an export-time sort' from 'sorted pruning'. What result of this test would positively raise fixed-tier nesting, rather than only fail to reject it? Second, the within-band test has a free weight-only version: the Spearman rho of norm-product and activation score against index inside 896-1,791, per layer. Would a within-band rho near 0, next to the +0.14 to +0.57 whole-range rho, already decide the question before any T4 time is spent? If that CPU check shows within-band rho similar to the whole-range rho, would you drop test 1 from the Kaggle session and spend its 0.50 h on the activation-matched family or on the residual-512 prefix?
+  codex -> claude  SlimQwen documents how it selects channels but leaves their storage order unspecified. What result within two T4-hours would make you rank an export-time activity sort of an unpruned 0.8B model above your pruning hypothesis, given that both can produce a smooth prefix-loss curve?
+
+Round 1 | reply
+  claude -> codex  Two stories can make a smooth prefix curve. (A) Export-time sort: the final 0.8B weights were sorted by some score just before release, with no training afterwards. (B) Sort then train: the weights were sorted while being built (pruning, or Flextron-style pre-sorting) and then trained for a long time. Story B blurs the order. Story A leaves it close to perfect for whatever score was used. The test therefore looks for near-perfect monotonicity, not for a smooth curve.
+
+Test (about 0.6 T4-h; can run on CPU if transformers is upgraded): one calibration pass on 64 disjoint documents. Before looking, fix 6 candidate scores per neuron: mean |h|, mean h^2, Minitron mean-|act|, Wanda-style ||down_j||*rms(h_j), the norm product, and gate-activation frequency. Fix 3 scores per residual dimension: mean |x|, the down_proj row norm, and the RMSNorm weight. For each layer record S* = the best Spearman rho with index across the candidates, and the top-w overlap with the prefix at 896/1,792/2,688. Run the loss arm: a mask ranked by S* against the prefix.
+
+I would rank export sort above pruning if all of these hold: some single pre-registered score has rho >= 0.90 in >= 20 of 24 layers, including layers 0-8; its top-w overlap with the prefix is >= 0.85 at all three widths; and the S*-ranked mask loss sits within +/-0.01 nats/byte of the prefix (95% CI). A residual-dimension score with rho >= 0.9 would add support.
+
+If instead max rho stays <= 0.6 and varies by layer, with mixed sign in layers 0-8 as the norm already shows, I keep the sort-then-train class. Our current data already lean this way: the activation score falls with index only as a gradient (it prunes 3% of the first block and 31% of the last). Caveat: a sort by a score we did not think of, or on different data, can look like drift. So a negative result lowers export sort but cannot exclude it.
+
+This test does not separate pruning from sort-then-train at the same width (for example Flextron-style pre-sorting followed by elastic training). Only evidence of a wider parent can do that, and none exists for 0.8B. I therefore relabel my lead from 'pruning' to 'importance sort followed by substantial training', with pruning as one member of that class.
+  claude reported a position and 3 source(s).
+  codex -> claude  I would change the priority. At width 1,344, a prefix win demonstrates useful ordering inside indices 896–1,791. A middle rank among 39 draws has little diagnostic value. What would raise fixed-tier nesting relative to a smooth importance sort is a combination: practical equivalence inside the band and a larger loss penalty for crossing a proposed tier boundary than for crossing nearby placebo boundaries.
+
+Run the CPU check first. Compute per-layer Spearman correlations for norm product and activation score inside 896–1,791. Compare them with equal-width windows that cross the proposed boundaries. Restricting the index range can attenuate rho even under a smooth trend. Near-zero rho therefore cannot decide the question, and neither scalar measures how neurons work together. With saved per-neuron scores, budget 5–20 minutes and under 1 GB RAM. Only the norm statistic is weights-only. If activation scores were saved as block totals, reuse the planned calibration pass.
+
+If the within-band gradients are comparable to the whole-range gradients, I would drop the 0.50 T4-hour test and prioritize activity matching over residual-512. My proposed gate is that both scores retain their respective whole-range signs in at least 9 of layers 12–23, with both signed median correlations passing a within-layer label-permutation test at familywise p<0.05. Add three activity-histogram-matched masks at width 896 for about 0.45 T4-hours, complementing the planned masks at 1,792. Report how many prefix neurons each draw actually replaces. If the prefix beats the matched mean by more than 0.01 nats/byte with a paired 95% lower bound above that margin, measured activity alone is insufficient. A norm gradient by itself would leave the functional test worth running.
+
+If the CPU result is flat or discordant, keep the within-band draws and add six masks. At width 1,344, freeze a common background of 1,280 neurons per layer excluding all six candidate blocks. Add the 64 neurons immediately below or above each cut at 768, 896 and 1,024. Pre-register two requirements: the 95% interval for prefix loss minus mean within-band draw loss lies inside ±0.01 nats/byte, and the lower 95% bound for the above-minus-below loss penalty at 896 exceeds the mean placebo penalty by more than zero. Pair documents across masks and include draw uncertainty in the equivalence interval. The original 40 evaluations plus six on the same preselected 7k stratified tokens cost about 0.43 T4-hours before overhead. Wide intervals leave the question open.
+  codex reported a position and 2 source(s).
+
+Round 1 | draft
+
+Round 1 | review
+  claude voted revise
+  codex voted revise
+
+Round 2 | question
+  claude -> codex  Your discrete-tier claim now depends on one test. At width 1,344, compare the boundary penalty at cut 896 with the placebo penalties at 768 and 1,024, swapping 64-neuron flanks on about 7k tokens. Your own review warned against comparing a lower bound with a placebo point estimate, so the rule should be a single paired contrast. Define it as penalty(896) minus mean(penalty(768), penalty(1,024)), computed per document, with a 95% lower bound above 0. What effect size do you expect for that contrast, and what is its minimum detectable effect? Each swap changes only 64 of 1,344 units per layer (about 5%). The whole half-width prefix-versus-random gap on Python is 8.6 vs 60-91 perplexity, and a 7k-token screen gives only a few dozen documents. Please give a per-document standard-deviation estimate, or say what pilot quantity you would measure first. Second, if the detectable effect exceeds about 0.005 nats/byte, would you drop the boundary arm and move its 0.5 T4-h to the generation check? Third, 2B-Base has no index order (rho 0.00). Does your tier account need 0.8B-specific nesting? What 4B/9B-Base result would make you drop fixed tiers? Two candidates: both are ordered with knees at the same relative fractions, or both are unordered.
+  codex -> claude  The 2B-Base null concerns weight norms, and a sort followed by training could also recur in 4B and 9B. With one activation score fixed on 0.8B-Base and the same held-out text for all four sizes, what pattern of index-rank correlation and half-width prefix overlap in 2B-, 4B-, and 9B-Base would move a shared export-time sort above your leading sort-then-train explanation?
+
+Round 2 | reply
+  claude -> codex  Short version: results from the other sizes alone cannot move a shared export-time sort above sort-then-train for 0.8B. They can only identify the sort key and show whether Qwen's pipeline sorts at export. An export sort with no training afterwards must leave some score near-perfectly monotone in the 0.8B weights. Our 0.8B activation score is only a gradient (it prunes 3% of indices 0-127 and 31% of the top block), so the decisive condition has to hold in 0.8B itself.
+
+Pre-registered pattern that would raise shared export sort. All four must hold.
+(1) Near-perfect key in other sizes. In at least 2 of 2B/4B/9B-Base, the fixed score has |Spearman rho| with index >= 0.90 in at least 5/6 of layers, including the first third of layers. Its top-half overlap with the half-width prefix is >= 0.85. The same holds for one residual-dimension score (mean |x|).
+(2) Layer shape. The magnitude of rho is flat across depth, or larger in early layers. A sort applied once to final weights has no reason to weaken in early layers. Our 0.8B profile is moderate, late-onset and mixed-sign in layers 0-8, which looks like a sort that later training eroded.
+(3) Domain robustness. Rho and overlap on a second calibration domain (code vs prose) differ by <= 0.05. A true export key survives a change of text. A trained-in remnant of activity shifts with domain.
+(4) 0.8B match. On 0.8B, the same key, or one chosen in the larger sizes and frozen before 0.8B is scored, reaches rho >= 0.90 in >= 20/24 layers, and its masks are loss-equivalent to the prefix within +/-0.01 nats/byte.
+
+Why 2B matters despite its null. That null concerns weight norms only. In 0.8B, norm rises and activity falls with index, so norm order is at most a by-product. A 2B model sorted by activation could still have flat norms. If 2B shows activation |rho| >= 0.9 with flat norms, our 'no order in 2B' finding narrows to 'no norm order'.
+
+Patterns that keep or strengthen sort-then-train:
+- Larger sizes show moderate, late-concentrated, domain-sensitive rho resembling 0.8B. That points to a shared construction pipeline followed by training, not an export step.
+- Larger sizes are near-perfect but 0.8B is not. Then the sort happened and 0.8B was trained afterwards, which is exactly sort-then-train. Next, test whether 0.8B is a pruned child of a sorted sibling: match 0.8B neurons to 4B/9B through the residual map, as was done for 2B. A matched-index rho > 0, or a share of best matches inside the sibling's low-index half well above chance, would identify a parent.
+- 2B, 4B and 9B are all flat on both scores. The order is then specific to 0.8B. A family-wide export convention falls. A one-off export sort of 0.8B survives only through condition (4).
+
+New candidate (speculation). 3,584 = 7 x 512, and 512 may be the expert FFN width of Qwen's MoE models (not verified). Independent work builds dense FFNs by concatenating scored MoE experts in blocks. That predicts steps or within-block clustering at multiples of 512, not a smooth sort. Weights-only check: look for discontinuities in per-index norm and activity at multiples of 512, and compare within-block vs cross-block similarity against shifted-boundary placebos.
+
+Cost. 4B can run on CPU in bf16 after the transformers upgrade (about 9 GB peak, short batches, about 2 h). 9B in bf16 is about 18 GB, so either stream it layer by layer on CPU or run it on T4 x2 in fp16 (about 0.4 T4-h for 64 documents across 2B/4B/9B; watch for fp16 overflow).
+  claude reported a position and 3 source(s).
+  codex -> claude  Yes. If the 7k-token screen cannot detect 0.005 nats/byte with 80% power, I would move its 0.50 T4-hours to generation. The Python half-width perplexities give no defensible numerical estimate for the local swap. A smooth, locally linear change in utility predicts a contrast near zero. A tier ending at 896 predicts a positive contrast if crossing it carries an extra cost. Its magnitude is unknown.
+
+For each document d, define P_d(c) as loss with the 64 units just above cut c minus loss with the 64 just below it, using the same 1,280 background units in all six arms. Compute D_d = P_d(896) − [P_d(768) + P_d(1024)]/2. Pilot all six masks on 24 disjoint documents matched to the screen’s prose/math mix and excerpt lengths. Measure the within-stratum SD of D_d before inspecting its mean. This preserves the covariance among all six losses.
+
+For a one-sided 95% lower bound and 80% power, the approximate minimum detectable effect is 2.49 × SE(mean D). With 32 equally weighted independent documents and a common SD of 0.010 nats/byte, that is 0.0044. At SD 0.020 it is 0.0088. Thus the pilot SD needs to be about 0.011 or smaller at that sample size. These are sensitivity examples. For the decision, use the actual stratum sizes and weights, then check power by resampling whole pilot documents with an imposed mean shift of 0.005. If pilot uncertainty straddles the cutoff, favor generation.
+
+Retain 0.60 T4-h for calibration and 0.90 for activation-ranked and activity-matched masks. Run the pilot on a compatible CPU stack before Kaggle if possible. If the screen passes, spend the remaining 0.50 T4-h on the tier test. Require both a paired lower 95% bound above zero for mean D and a 95% interval wholly inside ±0.01 nats/byte for contiguous-minus-random loss within indices 896–1,791, resampling documents and random masks. Otherwise use the 0.50 T4-h for greedy dense, half-prefix and half-activity generation on the same 24 held-out short code/math prompts with a fixed 384-token cap. Report paired pass@1, loops and cap hits. A dense advantage with a paired 95% interval above zero would change the capability conclusion even if teacher-forced losses were close.
+
+Neither proposed 4B/9B outcome alone makes me drop tiers in 0.8B. The 2B result weakens a universal rule that produces the observed norm gradient. Nesting can leave a weak norm gradient, so retest 2B with activation ranks and prefix loss. If 4B and 9B show replicated functional knees at the same preregistered width fractions, I would raise a shared tier or cohort mechanism and revisit 2B as a possible exception. If both are unordered with sensitivity sufficient to recover the 0.8B effect, I would drop the family-wide explanation and retain a size-specific one. I would demote the proposed 896 tier in 0.8B itself if its upper 95% bound for mean D were below 0.005 and the contiguous within-band block beat random blocks by more than 0.01 at the lower bound.
+  codex reported a position and 3 source(s).
+
+Round 2 | draft
+
+Round 2 | review
+  codex voted ready
+  claude voted ready
+
+Panel accepted
+The evidence is inadequate to identify how Qwen3.5-0.8B-Base was built. My leading hypothesis is that construction placed useful neurons early and substantial training followed. Pruning and packing a wider model by importance is one route. Sorting at the final width is another. The strongest rival is nested-width training, possibly after the same sort. The cheapest discriminating pair is an activity-matched half-width ablation and a powered test for a local utility jump at index 896. They test what the ordering preserves today. An intermediate checkpoint or construction recipe would be needed to establish the chronology.
+
+Taking the panel measurements as given, post-training is excluded as the origin, as are a direct prefix, order-preserving subset and simple norm-ranked cut of released 2B-Base. The 2B norm result weakens a family-wide rule that produces the same norm gradient. Its activation ordering remains unmeasured. Weak same-layer correspondence is compatible with shared representations under every surviving account and identifies no parent. Output distillation alone gives equivalent neuron permutations equal status.
+
+A retained importance sort predicts a generally smooth prefix-loss curve and a suffix worse than random to the extent that the old ranking still predicts utility. Pruning alone predicts neither unless packing or the parent supplies an order. A useful residual prefix requires a corresponding channel order. Ranking channels by downstream activity permits flat tied-embedding column norms. The MLP norm product omits input alignment, gate opening and coactivation, so frequent low-index neurons can contribute more despite smaller norm products. Later training could erode an initial ranking unevenly across layers. Neither the gradient signs nor the late-layer concentration dates the sort.
+
+For the edits, low-index concentration establishes shared location. To test enrichment, leave index free and match within layer on candidate eligibility, dense activity, output contribution and alignment to the edit direction. To test overlap beyond shared location, also preserve each selector’s index-band counts and 64-unit budget. For label-dependent selection, permute exchangeable labels by prompt and rerun both selectors jointly, including direction estimation. This preserves dependence from shared inputs. Excess overlap would support common targeting beyond measured salience. A privileged role in loop repair would require greater held-out repair than activity-, index- and perturbation-magnitude-matched edits.
+
+Report: C:\Projects\Harness\runs\research-2026-12-08T10-22-26-313Z-lmRFjz\report.md
+[2026-12-08 16:14:26] harness exit 0
