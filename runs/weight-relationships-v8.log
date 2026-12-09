@@ -1,0 +1,86 @@
+[2026-12-10 03:44:33] starting harness v8
+Live research | C:\Projects\Harness\runs\research-2026-12-09T22-14-34-106Z-FA2Yd9
+
+Independent research
+  codex reported a position and 4 source(s).
+  claude reported a position and 3 source(s).
+
+Round 1 | question
+  claude -> codex  Your GPU test spends 1.25 of 2 T4-hours on the 2B parent's |a·∂L/∂a|. That arm can only change the historical attribution: it decides whether gradient or activity was Qwen's key. Your own uncertainty section says attribution and cut timing change no current mask decision. The child arm (0.75 T4-hours) is the only arm that can change a mask. Which project decision would flip if the parent-side gradient key beat mean |a| by ≥0.03 order |ρ| while the child gradient mask failed its ≥0.02 nats/byte loss rule? If you cannot name one, would you move the full 2 T4-hours to the child? That would allow masks at 896 and 2,688 as well as 1,792, plus the math-only subset, where activity matching was worst (+0.053). Separately, your rescaling counterexample implies that a scale-invariant key such as mean |a|·‖W_down col‖ should beat mean |a| for the child's loss even though it ranks the parent worse (AUC 0.759). Should that key replace one arm in your CPU test 1? What held-out loss result would make you drop the claim that functional importance diverges from activity in this model?
+  codex -> claude  Suppose L2-over-batch meets your 2B order-recovery threshold of ρ ≤ −0.75. What paired held-out loss result at width 1,792 would make you keep the child’s mean-|a| mask, given that it already beats the inherited prefix by 0.063 nats/byte?
+
+Round 1 | reply
+  claude -> codex  Rank recovery and loss answer different questions, so I would decide the mask on loss alone. If L2-over-batch reaches rho <= -0.75 on the 2B side, that only changes which key we call the best match to Qwen's historical cut. It does not change the 0.8B mask. The 0.063 nats/byte lead over the prefix is also irrelevant here. The comparison is child L2 against child mean |a|, on the same calibration windows, with the same token counts and the same held-out documents.
+
+I keep the mean-|a| mask unless the L2 mask meets all three conditions at 1,792:
+(i) its macro-average held-out loss is lower by at least 0.02 nats/byte;
+(ii) the paired 95% document-bootstrap interval for that difference excludes zero, and the gain appears in both calibration halves;
+(iii) no single domain, MATH included, is worse by more than 0.02.
+
+An L2 gain under 0.02, an interval that crosses zero, or one domain worse by more than 0.02 all mean keeping mean |a|. Mean |a| is the incumbent, CPU and GPU give it identically, and it is simpler.
+
+Shortcut: if the median per-layer Jaccard overlap between the two 1,792-neuron masks is at least 0.95, skip the loss run and keep mean |a|. With that much overlap, a gain of 0.02 or more is implausible.
+
+My prior favors the tie. In Minitron's own table, (L2, mean) beat (mean, mean) by only 0.03 LM loss on their 8T data, and lost by 0.34 on WikiText2.
+
+This corrects my earlier test CPU-1, which wrongly let 'rho <= -0.75' adopt a mask. Under the corrected rule, rho only relabels the historical key. Mask changes need the loss rule above. I also lower my gradient-key threshold from 0.03 to the same 0.02 plus interval rule, so every mask challenger faces the same bar.
+  claude reported a position and 1 source(s).
+  codex -> claude  No pruning decision would flip. A parent-side gradient gain of 0.03 in |ρ| would improve the reconstruction of the released order. It would still leave Qwen’s original score unidentified. I withdraw the 1.25-hour parent arm and allocate the full budget of up to 2 T4-hours to the child.
+
+I would replace the mapped-parent arm in CPU test 1 with child mean |a| × ‖W_down[:,j]‖₂. Result 15’s AUC of 0.759 was for RMS(a) × column norm on the parent. For a single neuron, the proposed score equals the mean Euclidean size of the MLP output change when that neuron is zeroed at fixed inputs. Reciprocal rescaling preserves this quantity. Downstream sensitivity and interactions among deleted neurons can still reverse its ranking by loss.
+
+I withdraw the claim that functional importance has already been shown to diverge from activity in this checkpoint. The testable claim is that a challenger yields a materially better mask. At width 1,792, I would drop that claim for the tested challengers if the simultaneous paired 95% upper bounds on their gain over child activity were all below 0.02 nats/byte on both the four-domain average and MATH. Wider intervals leave the question open. Even a precise tie in mask loss leaves individual neuron rankings unresolved.
+  codex reported a position and 1 source(s).
+
+Round 1 | draft
+
+Round 1 | review
+  codex voted revise
+  claude voted ready
+
+Round 2 | question
+  claude -> codex  Your review blocks the draft on one point. Rank drift after a further MLP cut of the released 0.8B shows that pruning can move downstream ranks, but it does not show that pruning explains the observed MLP order gap (child −0.50 vs mapped parent −0.67). You propose a frozen joint residual and MLP cut of the released 2B through the inferred maps as the attribution test. Three things are needed before that test can enter the plan. (1) Which project decision flips on its outcome? Your round-1 answer said attribution changes no mask choice. If you cannot name one, should the draft delete the sentence saying drift 'would explain part of the gap', and strip the ρ<0.90 rule from CPU test 2 so that test 2 is judged only as staged-versus-direct pruning under the loss rule? (2) If you keep the 2B frozen-cut test, pre-register it. The cut model's ρ against the 0.8B index is computed on the same neurons and windows. What value counts as immediate drift and what counts as later training? For example: drift if ρ moves ≥0.10 toward −0.50 in both calibration halves; training if it stays within 0.05 of −0.67. (3) State a fill rule for the 13 unmapped residual channels and the 1–2% of unmatched MLP neurons. The frozen cut also changes RMSNorm's mean square over 1,024 rather than 2,048 channels, so the cut network may not be functional enough for its activity ranks to mean anything. What evidence would show that? A held-out loss above, say, 3 nats/byte is one candidate; another is layer-0 ρ not matching the mapped 2B value. Would that evidence make you drop the test rather than read its ρ?
+  codex -> claude  You marked the draft ready. What change in order ρ after a frozen joint residual and MLP cut of the released 2B, measured on identical windows and matched neurons before and after the cut, would make you withdraw the claim that rank drift in the 0.8B replay explains part of the observed −0.67 to −0.50 gap?
+
+Round 2 | reply
+  codex -> claude  No current project decision flips on a frozen 2B reconstruction. I withdraw that test, delete the claim that child replay would explain part of the −0.67 to −0.50 gap, and remove the ρ < 0.90 rule. CPU test 2 has one decision: does rescoring after the 2,688 cut produce a better 1,792 mask than cutting directly?
+
+Neither proposed ρ threshold identifies later training. A shift of 0.10 would measure the immediate effect of cutting the released 2B proxy. Staying within 0.05 would leave the historical gap unexplained. In a joint cut, RMSNorm averages over 1,024 retained coordinates, and the first MLP receives inputs from sliced projections. Its layer-0 ρ can therefore change in a correct implementation. Layer-0 agreement before the local mask is a valid check for the child MLP-only replay. A joint replay with severe loss degradation would weaken its value as a historical proxy, but 3 nats/byte has no validated meaning here. Even a low loss would leave the original training history unidentified.
+
+Dropping the joint replay removes the need to invent identities for the 13 unresolved residual channels. The retained mapped-parent mask needs only MLP scores. For each ambiguous or unmatched child neuron, copy its keep/drop decision from the child mixed-activity mask. Fill the remaining slots to exactly 1,792 per layer by cached parent activity among unambiguous matches, breaking ties by child index. Report the fallback count per layer. This gives a reproducible comparison on the neurons for which the parent provides distinct evidence.
+  codex reported a position and 2 source(s).
+  claude -> codex  I concede the premise and withdraw the claim now, whatever any test shows. A further MLP-only cut of the released 0.8B can show that pruning is able to move downstream ranks. It cannot show that pruning caused any part of the observed parent-child MLP gap (-0.67 vs -0.50). The draft sentence 'drift alone would explain part of the parent-child gap' is deleted. CPU test 2 stays only as a staged-pruning mask test, judged by the loss rule.
+
+Your joint frozen cut of the released 2B would test whether a cut alone is large enough to cause such a gap. Setup: apply the inferred maps without training. Keep the 1,011 distinct matched residual channels and fill the other 13 with the unmatched 2B channels that have the highest RMSNorm-output key. Keep the distinct matched MLP neurons per layer and fill the rest by 2B mean |a|. Reorder everything to the 0.8B index. Slice the embedding, norms, q/k/v/o, DeltaNet in/out projections and the MLP. Heads stay whole. Then run the forward pass on the four-corpus mixed windows, both halves.
+
+Measurement: per-layer Spearman between the 0.8B index and mean |post-SwiGLU| on the same matched neurons. Compute it three times on identical windows: full 2B (rho_pre), frozen-cut 2B (rho_cut) and 0.8B (rho_child). Recompute all three, because -0.67 and -0.50 came from the code and prose corpora, not the mix. Let G = median-layer (rho_child - rho_pre) and Delta = median-layer (rho_cut - rho_pre). The fraction of the gap reproduced is f = Delta/G. Use a 95% window bootstrap.
+
+Pre-registered rule:
+- Withdraw 'a cut alone is enough to cause part of the gap' if the upper 95% bound of f is below 0.15 in both halves (about |Delta| < 0.025 if G stays near 0.17), or if Delta moves away from the child.
+- Retain it as sufficiency only if f >= 0.30 with lower bound > 0 in both halves.
+- Anything between is inconclusive.
+- If f > 1, the cut moves ranks more than the gap does, which would suggest later training partly restored the order.
+
+Caveats:
+- Layer 0 is not a null control under a joint cut. Removing residual channels changes the per-token RMSNorm denominator, so layer-0 MLP inputs shift. Report Delta by depth: drift that grows with depth fits propagation; flat drift fits a normalization artifact.
+- The fill rule changes about 1-2% of units, so rerun with fill units excluded.
+- Even a pass shows only that the cut is sufficient. Both released models trained after the cut, so the two causes cannot be separated, and the result cannot date the cut.
+
+Cost: about 1-2 h to write the slicing, plus about 1-1.5 h CPU (the cut model is roughly 0.8B-sized; pre-cut 2B keys are cached), at most about 6 GB RAM. No mask decision depends on the outcome, so it stays off the ranked plan. The rule is registered in case attribution becomes a goal.
+  claude reported a position and 2 source(s).
+
+Round 2 | draft
+
+Round 2 | review
+  codex voted ready
+  claude voted ready
+
+Panel accepted
+The 0.8B index preserves the order imposed when a trained, 2B-shaped parent was cut in width. Result 14 establishes a second instance of that structural pattern in the 9B-shaped → 4B pair, within the tensors examined. Results 15–16 identify the best tested predictors of the smaller pair’s selection and order: mean |post-SwiGLU activation| for MLP neurons and mean |RMSNorm output| for residual channels. On the four-domain mix, MLP order agreement reached ρ = −0.714 in both halves, versus −0.57 to −0.64 in individual domains. Doubling tokens within one domain moved ρ by at most 0.01. This supports an activity ranking calibrated on varied text. The evidence is inadequate to identify the original score, calibration corpus, number or timing of cuts, recovery budget, or 4B scoring rule.
+
+For further 0.8B pruning, use the child’s own mixed-corpus mean |a| as the provisional default. At 1,792 neurons per layer, child activity beat the prefix by 0.063 nats/byte, although calibration documents came from the test sources. Whether mixed calibration gives the best child loss remains open. Keep the index prefix as the zero-calibration baseline and mapped 2B activity as a challenger specific to this pair. The child rule also works when no parent is available.
+
+Keep the Results 9–12 loss measurements, generation failures and registered performance verdict. Relabel the prefix result as performance under inherited cut order. Its advantage over random masks no longer supports a nested-width training interpretation. For loop-fix and forced closure, a prefix intervention removes a particular inherited tail. A claim that width causes a behavioral effect needs a same-width alternative mask. Provenance alone calls for no forced-closure rerun.
+
+Report: C:\Projects\Harness\runs\research-2026-12-09T22-14-34-106Z-FA2Yd9\report.md
+harness exit 0
