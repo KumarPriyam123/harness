@@ -41,7 +41,7 @@ torch.set_grad_enabled(False)
 NDOC, NTOK = 32, 256
 
 
-def local_corpora(tok):
+def local_corpora(tok, ndoc=NDOC):
     def chunks(files, skip=64, per_file=2):
         out = []
         for f in files:
@@ -57,7 +57,7 @@ def local_corpora(tok):
     out = {}
     for name, files in [("code", py), ("repo_prose", md)]:
         c = chunks(files)
-        idx = rng.permutation(len(c))[:NDOC]
+        idx = rng.permutation(len(c))[:ndoc]
         out[name] = [c[i] for i in sorted(idx)]
     return out
 
@@ -130,19 +130,74 @@ def matches():
     return res_top, out
 
 
+def combine(parts):
+    """Token-weighted union of keys_2b results (means average, max takes the max, RMS averages squares)."""
+    w = np.array([p["tokens"] for p in parts], float)
+    w = w / w.sum()
+    out = {"tokens": int(sum(p["tokens"] for p in parts)), "mlp": {}, "resid": {}}
+    for kind in ["mlp", "resid"]:
+        for k in parts[0][kind]:
+            xs = [p[kind][k] for p in parts]
+            if k == "max_abs":
+                out[kind][k] = torch.stack(xs).max(0).values
+            elif k in ("rms", "rms_x_down"):
+                out[kind][k] = sum(wi * x ** 2 for wi, x in zip(w, xs)).sqrt()
+            else:
+                out[kind][k] = sum(wi * x for wi, x in zip(w, xs))
+    return out
+
+
+def evaluate(src, mm, res_top):
+    res = {"mlp": {}, "resid": {}}
+    for key, v in src["mlp"].items():
+        aucs, rhos = [], []
+        for l, (arg, conf) in mm.items():
+            x = v[l].numpy()
+            picked = np.zeros(len(x), bool)
+            picked[arg[conf]] = True
+            aucs.append(auc(x, picked))
+            j = np.arange(len(arg))
+            rhos.append(float(spearmanr(j[conf], x[arg[conf]])[0]))
+        res["mlp"][key] = dict(keep_auc_median=round(float(np.median(aucs)), 3),
+                               keep_auc_by_layer=[round(a, 3) for a in aucs],
+                               order_rho_median=round(float(np.median(rhos)), 3),
+                               order_rho_by_layer=[round(a, 3) for a in rhos])
+    for key, v in src["resid"].items():
+        x = v.mean(0).numpy()                       # mean over layers
+        picked = np.zeros(len(x), bool)
+        picked[res_top] = True
+        res["resid"][key] = dict(keep_auc=round(auc(x, picked), 3),
+                                 order_rho=round(float(spearmanr(np.arange(len(res_top)), x[res_top])[0]), 3))
+    return res
+
+
+def winner(table, metric, sign, lead=0.05):
+    """Corpus that beats every other corpus by >= lead on metric in every half (sign -1: lower is better)."""
+    corp = sorted(table)
+    halves = range(len(next(iter(table.values()))))
+    for c in corp:
+        if all(all(sign * (table[c][h][metric] - table[o][h][metric]) >= lead for o in corp if o != c)
+               for h in halves):
+            return c
+    return None
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--corpus", nargs="*", default=[], help="name=path.jsonl (field 'text'); first NDOC docs")
+    ap.add_argument("--corpus", nargs="*", default=[], help="name=path.jsonl (field 'text'); first --ndoc docs")
+    ap.add_argument("--ndoc", type=int, default=NDOC)
+    ap.add_argument("--halves", action="store_true", help="also score two random halves of each corpus")
+    ap.add_argument("--out", default="key_screen_cpu.json")
     ap.add_argument("--scratch", default=str(HERE))
     args = ap.parse_args()
     from transformers import AutoTokenizer
     tok = AutoTokenizer.from_pretrained(str(M / "base2b"))
-    corpora = local_corpora(tok)
+    corpora = {k: v[:args.ndoc] for k, v in local_corpora(tok, args.ndoc).items()}
     for spec in args.corpus:
         name, path = spec.split("=", 1)
         rows = [json.loads(x) for x in open(path, encoding="utf-8")]
         docs = [tok(r["text"], add_special_tokens=False)["input_ids"][:NTOK] for r in rows]
-        corpora[name] = [d for d in docs if len(d) >= 64][:NDOC]
+        corpora[name] = [d for d in docs if len(d) >= 64][:args.ndoc]
     print({k: (len(v), sum(map(len, v))) for k, v in corpora.items()}, flush=True)
 
     t0 = time.time()
@@ -151,45 +206,46 @@ def main():
           f"{np.mean([c.mean() for _, c in mm.values()]):.3f}", flush=True)
 
     model = Qwen35(M / "base2b")
-    K = {}
+    rng = np.random.default_rng(1)
+    K, H = {}, {}
     for name, docs in corpora.items():
         t1 = time.time()
-        K[name] = keys_2b(model, docs)
+        if args.halves:
+            perm = rng.permutation(len(docs))
+            h = len(docs) // 2
+            H[name] = [keys_2b(model, [docs[i] for i in sorted(perm[:h])]),
+                       keys_2b(model, [docs[i] for i in sorted(perm[h:])])]
+            K[name] = combine(H[name])
+        else:
+            K[name] = keys_2b(model, docs)
         print(f"{name}: {K[name]['tokens']} tokens, {time.time() - t1:.0f} s", flush=True)
-    torch.save(K, Path(args.scratch) / "key_screen_cpu.pt")
+    torch.save({"full": K, "halves": H}, Path(args.scratch) / Path(args.out).with_suffix(".pt").name)
 
     out = {"corpora": {k: dict(docs=len(v), tokens=K[k]["tokens"]) for k, v in corpora.items()}, "mlp": {}, "resid": {}}
-    names = list(corpora) + (["pooled"] if len(corpora) > 1 else [])
-    for name in names:
-        if name == "pooled":
-            src = {kind: {k: sum(K[c][kind][k] for c in corpora) / len(corpora) for k in K[list(corpora)[0]][kind]}
-                   for kind in ["mlp", "resid"]}
-        else:
-            src = K[name]
-        for key, v in src["mlp"].items():
-            aucs, rhos, rho_all = [], [], []
-            for l, (arg, conf) in mm.items():
-                x = v[l].numpy()
-                picked = np.zeros(len(x), bool)
-                picked[arg[conf]] = True
-                aucs.append(auc(x, picked))
-                j = np.arange(len(arg))
-                rhos.append(float(spearmanr(j[conf], x[arg[conf]])[0]))
-            out["mlp"][f"{name}/{key}"] = dict(keep_auc_median=round(float(np.median(aucs)), 3),
-                                               keep_auc_by_layer=[round(a, 3) for a in aucs],
-                                               order_rho_median=round(float(np.median(rhos)), 3),
-                                               order_rho_by_layer=[round(a, 3) for a in rhos])
-        for key, v in src["resid"].items():
-            x = v.mean(0).numpy()                       # mean over layers
-            picked = np.zeros(len(x), bool)
-            picked[res_top] = True
-            out["resid"][f"{name}/{key}"] = dict(keep_auc=round(auc(x, picked), 3),
-                                                 order_rho=round(float(spearmanr(np.arange(len(res_top)),
-                                                                                 x[res_top])[0]), 3))
+    if len(corpora) > 1:
+        K["pooled"] = combine(list(K.values()))
+    for name, src in K.items():
+        res = evaluate(src, mm, res_top)
+        for kind in ["mlp", "resid"]:
+            for key, d in res[kind].items():
+                out[kind][f"{name}/{key}"] = d
+    if H:
+        hv = {name: [evaluate(p, mm, res_top) for p in parts] for name, parts in H.items()}
+        out["halves"] = {name: [{"mlp_mean_abs_auc": r["mlp"]["mean_abs"]["keep_auc_median"],
+                                 "mlp_mean_abs_rho": r["mlp"]["mean_abs"]["order_rho_median"],
+                                 "resid_norm_out_auc": r["resid"]["mean_abs_norm_out"]["keep_auc"],
+                                 "resid_norm_out_rho": r["resid"]["mean_abs_norm_out"]["order_rho"],
+                                 "mlp_best_key_by_rho": min(r["mlp"], key=lambda k: r["mlp"][k]["order_rho_median"])}
+                                for r in rs] for name, rs in hv.items()}
+        t = out["halves"]
+        out["corpus_winner"] = {m: winner(t, m, s) for m, s in [("mlp_mean_abs_auc", 1), ("mlp_mean_abs_rho", -1),
+                                                                ("resid_norm_out_auc", 1), ("resid_norm_out_rho", -1)]}
+        print("halves", json.dumps(t), flush=True)
+        print("corpus winner (lead >= 0.05 in both halves):", out["corpus_winner"], flush=True)
     for kind in ["mlp", "resid"]:
         for k, d in out[kind].items():
             print(kind, k, {a: b for a, b in d.items() if "by_layer" not in a}, flush=True)
-    (HERE / "key_screen_cpu.json").write_text(json.dumps(out, indent=1), newline="\n")
+    (HERE / args.out).write_text(json.dumps(out, indent=1), newline="\n")
 
 
 if __name__ == "__main__":

@@ -469,8 +469,32 @@ Corpora: local only, code (the repo's Python files) and repo prose (its Markdown
   0.84 median layer, residual 0.95), so these two corpora cannot separate a prose, code or math calibration set.
 - **Reading:** the cut ranked residual channels by mean |RMSNorm output| and MLP neurons by mean |post-SwiGLU
   activation| (harness v7's first-ranked keys), kept the top ones and stored them in descending order. Open: the
-  calibration data (needs separated corpora: WikiText, MATH, Chinese), whether a gradient-weighted key does better
+  calibration data (Result 16: a broad mixture), whether a gradient-weighted key does better
   (needs backward passes), and the same test on 9B for 4B (needs the full 9B weights, 19 GB).
+
+### Result 16: the calibration data was a broad mixture, not one domain (laptop CPU; 2026-12-09)
+
+The GPU key documents were rebuilt locally (`results_local/weights/width_docs_local.py` from the WikiText-103 test
+parquet and MATH-500 test.jsonl, 1.2 MB from Hugging Face, same filters and order as `width_common.build_docs`).
+**CPU forward check** (`validate_cpu_forward.py`): on those 64 documents the CPU pass of Qwen3.5-0.8B (the `dense` arm)
+gives the GPU activity key exactly (same token counts 6,535 / 5,888; per-neuron mean |a| Pearson 1.00000 in every
+layer, largest relative difference < 5e-5). `key_screen_cpu.py --halves` then scored 2B-Base on four corpora of 48
+windows each (code, repo prose, WikiText prose, MATH solutions; each split into two random halves of 24), and
+`key_screen_mix.py` scored mixtures.
+- **Mean |post-SwiGLU| is the best MLP key in every corpus and every half** (6 keys compared); mean |RMSNorm output|
+  the better residual key everywhere.
+- **No single corpus wins** (pre-set rule: lead ≥ 0.05 over every other corpus in both halves). MLP order ρ: code
+  −0.64, repo prose −0.64, MATH −0.60, WikiText −0.57; keep AUC 0.78–0.81. Halves agree within 0.012.
+- **Mixtures win, and the gain is variety, not tokens.** The four-corpus mix of one half of each corpus (21.6k
+  tokens) gives MLP keep AUC 0.842 and order ρ −0.714, the same in both halves (−0.716) and as the full mix (43k
+  tokens, −0.715). Two-corpus mixes of the same size give −0.66 to −0.69 (AUC 0.81–0.84); single corpora −0.57 to
+  −0.64; within one corpus, doubling the tokens changes ρ by about 0.01 at most. Residual channels gain less (four-corpus mix
+  AUC 0.977, ρ −0.904; single corpora −0.87 to −0.90).
+- **Reading:** the cut's calibration set was a broad mixture, as a pretraining-like sample would be, not prose, code
+  or math alone; each domain added moves the 2B-side ranking closer to the stored order, and four domains do not
+  reach the ceiling. Chinese, multilingual and chat text are untested. With Result 15: residual channels ranked by
+  mean |RMSNorm output| and MLP neurons by mean |post-SwiGLU| over a mixed corpus, top units kept in descending
+  order.
 
 ### Prefix-utility job (prepared 2026-12-08; ran on Colab, Result 12)
 

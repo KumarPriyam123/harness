@@ -1,0 +1,135 @@
+{
+ "tokens_cpu": {
+  "math_prose": 6535,
+  "prose": 5888
+ },
+ "tokens_gpu": {
+  "math_prose": 6535.0,
+  "prose": 5888.0
+ },
+ "pearson_min": 1.0,
+ "spearman_min": 1.0,
+ "max_rel_diff_max": 0.0,
+ "per_layer": [
+  {
+   "pearson": 1.0,
+   "spearman": 1.0,
+   "max_rel_diff": 0.0
+  },
+  {
+   "pearson": 1.0,
+   "spearman": 1.0,
+   "max_rel_diff": 0.0
+  },
+  {
+   "pearson": 1.0,
+   "spearman": 1.0,
+   "max_rel_diff": 0.0
+  },
+  {
+   "pearson": 1.0,
+   "spearman": 1.0,
+   "max_rel_diff": 0.0
+  },
+  {
+   "pearson": 1.0,
+   "spearman": 1.0,
+   "max_rel_diff": 0.0
+  },
+  {
+   "pearson": 1.0,
+   "spearman": 1.0,
+   "max_rel_diff": 0.0
+  },
+  {
+   "pearson": 1.0,
+   "spearman": 1.0,
+   "max_rel_diff": 0.0
+  },
+  {
+   "pearson": 1.0,
+   "spearman": 1.0,
+   "max_rel_diff": 0.0
+  },
+  {
+   "pearson": 1.0,
+   "spearman": 1.0,
+   "max_rel_diff": 0.0
+  },
+  {
+   "pearson": 1.0,
+   "spearman": 1.0,
+   "max_rel_diff": 0.0
+  },
+  {
+   "pearson": 1.0,
+   "spearman": 1.0,
+   "max_rel_diff": 0.0
+  },
+  {
+   "pearson": 1.0,
+   "spearman": 1.0,
+   "max_rel_diff": 0.0
+  },
+  {
+   "pearson": 1.0,
+   "spearman": 1.0,
+   "max_rel_diff": 0.0
+  },
+  {
+   "pearson": 1.0,
+   "spearman": 1.0,
+   "max_rel_diff": 0.0
+  },
+  {
+   "pearson": 1.0,
+   "spearman": 1.0,
+   "max_rel_diff": 0.0
+  },
+  {
+   "pearson": 1.0,
+   "spearman": 1.0,
+   "max_rel_diff": 0.0
+  },
+  {
+   "pearson": 1.0,
+   "spearman": 1.0,
+   "max_rel_diff": 0.0
+  },
+  {
+   "pearson": 1.0,
+   "spearman": 1.0,
+   "max_rel_diff": 0.0
+  },
+  {
+   "pearson": 1.0,
+   "spearman": 1.0,
+   "max_rel_diff": 0.0
+  },
+  {
+   "pearson": 1.0,
+   "spearman": 1.0,
+   "max_rel_diff": 0.0
+  },
+  {
+   "pearson": 1.0,
+   "spearman": 1.0,
+   "max_rel_diff": 0.0
+  },
+  {
+   "pearson": 1.0,
+   "spearman": 1.0,
+   "max_rel_diff": 0.0
+  },
+  {
+   "pearson": 1.0,
+   "spearman": 1.0,
+   "max_rel_diff": 0.0
+  },
+  {
+   "pearson": 1.0,
+   "spearman": 1.0,
+   "max_rel_diff": 0.0
+  }
+ ]
+}
