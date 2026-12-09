@@ -10,7 +10,7 @@ import struct
 import numpy as np
 import torch
 
-DTYPES = {"BF16": (torch.bfloat16, 2), "F16": (torch.float16, 2), "F32": (torch.float32, 4)}
+DTYPES = {"BF16": (torch.bfloat16, 2), "F16": (torch.float16, 2), "F32": (torch.float32, 4), "I64": (torch.int64, 8)}
 
 
 class Reader:

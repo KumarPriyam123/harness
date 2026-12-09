@@ -411,6 +411,39 @@ heads of 256; 18 Gated DeltaNet layers with 16 heads of 128), so heads can be co
   a 9B-shaped parent the same way. Open: the key and data (the 2B activity of the kept vs dropped neurons answers
   it, with forward passes), and when the cut happened.
 
+### Result 14: Qwen3.5-4B-Base is cut from a 9B-shaped parent the same way; the two pairs are unrelated (laptop CPU, weights only; 2026-12-09)
+
+`results_local/weights/fetch_pair.py` read 1.07 GB of selected tensors from the Hugging Face checkpoints (4B-Base
+@1001bb4d82, 9B-Base @68c46c4b34; HTTP range reads of the safetensors shards: every per-head tensor and RMSNorm
+weight, the attention k/v projections, the full MLP of layer 26 and gate/up row blocks of 7 more layers) into
+`models/base4b` and `models/base9b`. `pair_tests.py` runs the Result 13 tests with that tensor set on both pairs
+(0.8B/2B as the calibration, layer 19 in place of 26); `lineage.py` compares DeltaNet conv kernels across all four
+models. JSON outputs next to the scripts.
+- **Same heads in 4B and 9B-Base, even closer than in the small pair.** DeltaNet conv kernels cosine 0.988 per
+  channel at the same layer and index (min layer 0.951; 8,192 channels; shuffled 0.000; 0.8B/2B 0.978), dt_bias r
+  0.995, A_log 0.992 (best of 2,000 random head orders 0.61–0.63), RMSNorm weights of DeltaNet/q/k heads 0.93–0.98,
+  per-head norm profiles of in_proj_a/b and k/v 0.93–0.98 (other layers ≤ 0.14; k rows 0.42).
+- **One residual map.** Fitted on the k/v and in_proj_a/b rows of half the layers (8,960 rows), it predicts the
+  other half at the same index: median cosine 0.50–0.71 (rows shuffled before fitting: 0.00–0.23; the same tensor
+  set gives 0.12–0.62 for 0.8B/2B). Channel-concentrated: top-channel share 0.17 (chance 0.0002).
+- **A sorted unit subset again.** Residual: all 2,560 4B channels pick distinct 9B channels (top share 0.31; first
+  quarter 0.48). Layer 26's down_proj row norm rises with the 4B channel index (ρ 0.89); the matched 9B channels
+  carry the same trend (ρ 0.88; trait 4B vs matched 9B ρ 0.97) although 9B's own index is unordered (ρ −0.004).
+  MLP layer 26: best joint match 0.28 vs 0.11 for a control with 9B's up rows and down columns shuffled; 63% of 4B
+  neurons beat the control's 99th percentile; 9,204 of 9,216 matches are distinct; 4B's index trend in norm
+  product (ρ 0.46) is reproduced by the matched 9B neurons (0.46) and absent from 9B's index (−0.005). Low 4B
+  indices came from 9B's low-norm neurons (share of matches in 9B's top-norm half: 25% for 4B's first third of
+  indices, 33%, 57% for the last; 0.8B/2B layer 19: 13%, 26%, 44%). Index vs MLP up-row norm: 4B ρ −0.02 to 0.56,
+  rising to 0.49–0.56 in layers 21–30 (0.8B: 0.36–0.46 in layers 16–22); 9B −0.01 to 0.03 in all 8 layers read.
+- **The two pairs are unrelated.** The q/k conv channels have one layout in all four models (16 key heads of 128).
+  Across the pairs, every DeltaNet layer pair gives a best cosine of 0.028–0.033, the shuffled-channel null
+  (0.024–0.033); within the pairs the diagonal is 0.93–0.998. 2B-Base is not a depth-and-width cut of the 4B/9B line.
+- **Reading:** Result 13's prediction holds. Qwen3.5-4B-Base is a width cut of a trained 9B-shaped model: all heads
+  kept in place, 2,560 of 4,096 residual channels and 9,216 of 12,288 MLP neurons kept and permuted into the same
+  low-norm-first, activity-like order, then trained further. 9B-Base, like 2B-Base, keeps the parent's unordered
+  units. One recipe at two sizes from two independent parents; the kept fractions differ (residual/MLP: 50%/58% for
+  0.8B, 62.5%/75% for 4B).
+
 ### Prefix-utility job (prepared 2026-12-08; ran on Colab, Result 12)
 
 Tests the nested-width reading of Results 9–10 with held-out loss (`10_nll_bytes.py`, fp32, the 500 documents of
@@ -495,6 +528,11 @@ Codex both voted ready.
   attached (mount error), so a new cell after the setup cell appends the three x1 job ids to `defer_jobs.txt`
   itself; Kaggle runs `dense_sham:c1` and the compact screens first. Keep that Chrome tab open; Quick Save at the
   end ("Always save output").
+- **Update 2026-12-09 14:30 IST:** the laptop went down at ~06:42 IST and the Colab VM was lost with it. Last
+  partial: `results_local/colab/20261209-0437/results_partial.zip` (dense x1forced complete; 239 dense_edit x1free
+  rows in the `.part`). New T4 requests get HTTP 503 (free quota); `tools/colab/retry_pilot.ps1 -From <that zip>
+  -Only '<same jobs>'` retries every 30 min. The Kaggle interactive session's state is unknown (Chrome extension not
+  connected; the last batch version shows cancelled).
 - **Prefix test:** keep the registered readings, but report them as performance patterns: beating norm at three
   widths cannot identify nesting, and the 1/2 and 1/3 points have no known historical meaning. Keep norm and random.
 - **Next-session additions (2.0 T4-h, freeze before viewing losses):** (1) a sort key: per-neuron mean |post-SwiGLU
