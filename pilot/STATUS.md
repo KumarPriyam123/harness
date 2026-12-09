@@ -444,6 +444,34 @@ models. JSON outputs next to the scripts.
   units. One recipe at two sizes from two independent parents; the kept fractions differ (residual/MLP: 50%/58% for
   0.8B, 62.5%/75% for 4B).
 
+### Result 15: the sort key, read on the parent side: activity, as harness v7 ranked first (laptop CPU; 2026-12-09)
+
+`results_local/weights/qwen35_cpu.py` runs the Qwen3.5 text decoder on CPU one layer at a time (Qwen3-Next's
+DeltaNet and gated attention code with Qwen3.5's separate projections; transformers 4.57 has no Qwen3.5 class).
+Check: 0.8B-Base next-token loss on repo text 2.57 nats/token; flipped conv kernels 7.9, swapped attention
+query/gate 11.1, RMSNorm weights read as plain scales 12.5, no RoPE 2.60 (6 attention layers, rotary on 64 of 256
+dims). `key_screen_cpu.py` runs 2B-Base (fp32, 32 windows of 256 tokens per corpus, about 200 s each) and computes
+six neuron keys and two residual-channel keys for every 2B unit; each 0.8B unit is matched to its 2B unit as in
+Result 13 (88% of neurons matched above the control's 99th percentile). Keep AUC: does the key separate the 2B units
+0.8B kept from the dropped ones (0.5 = no)? Order ρ: Spearman of the 0.8B index with its matched 2B unit's key.
+Corpora: local only, code (the repo's Python files) and repo prose (its Markdown and reports).
+- **Residual channels: mean |RMSNorm output|.** Keep AUC 0.972, order ρ −0.889 (code −0.890, repo prose −0.876).
+  Mean |h| of the residual stream: 0.939, −0.863. This is the key SlimQwen uses.
+- **MLP neurons: mean |post-SwiGLU|** (the input of down_proj), keep AUC 0.819 (median layer), order ρ −0.668;
+  RMS 0.801 / −0.620; RMS × down norm 0.759 / −0.527; gate only 0.735 / −0.387; up only 0.638 / −0.401; max |a|
+  0.623 / −0.257. By layer, mean |a| AUC 0.76–0.88 in layers 0–15 and 22–23, 0.64–0.70 in layers 16–21; order ρ
+  −0.47 to −0.83. Mean |a| leads every other key in every corpus.
+- **The parent predicts the index better than the child does.** 0.8B-Base's own activity on the same text: mean |a|
+  vs index ρ −0.50 (median layer; Result 12's GPU figure on WikiText/MATH prose −0.52), residual −0.82; the
+  matched 2B units: −0.67 and −0.89. The sort was made on a parent-like model, and 0.8B moved away from it in later
+  training.
+- **Corpus: not resolved.** Code and repo prose give the same answer (key agreement between the corpora: 2B mean |a|
+  0.84 median layer, residual 0.95), so these two corpora cannot separate a prose, code or math calibration set.
+- **Reading:** the cut ranked residual channels by mean |RMSNorm output| and MLP neurons by mean |post-SwiGLU
+  activation| (harness v7's first-ranked keys), kept the top ones and stored them in descending order. Open: the
+  calibration data (needs separated corpora: WikiText, MATH, Chinese), whether a gradient-weighted key does better
+  (needs backward passes), and the same test on 9B for 4B (needs the full 9B weights, 19 GB).
+
 ### Prefix-utility job (prepared 2026-12-08; ran on Colab, Result 12)
 
 Tests the nested-width reading of Results 9–10 with held-out loss (`10_nll_bytes.py`, fp32, the 500 documents of
