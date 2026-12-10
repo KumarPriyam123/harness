@@ -89,6 +89,10 @@ if has nll && [ ! -f "$R/nll/$ARM.json" ]; then python 10_nll_bytes.py --arm "$A
 if [[ "$ARM" == w_* ]]; then python 15_width_report.py > /dev/null || echo "width report not written"; fi
 shopt -s nullglob
 FILES=("$R"/gen/"$ARM"__*.jsonl)
+# the grader reads each file's item set from data/: a g24 file from an earlier run needs data/gen24.jsonl here too
+for f in "${FILES[@]}"; do
+  if [[ "$f" == *__gen24.jsonl ]]; then [ -f data/gen24.jsonl ] || python width_common.py gen24; break; fi
+done
 if [ "${#FILES[@]}" -gt 0 ]; then python 09_grade.py "${FILES[@]}"; fi
 X1FILES=("$R"/x1/gen/"$ARM"__x1*.jsonl)
 if [ "${#X1FILES[@]}" -gt 0 ]; then

@@ -515,6 +515,33 @@ rise with index in layers 12–23 (Result 7), so prefix vs norm separates "first
 Not run: a forward pass on a pruned arm (local transformers 4.57 cannot load Qwen3.5; compact arms of session 2
 loaded fine in `10_nll_bytes.py` on Kaggle).
 
+## Harness v8 (2026-12-09): what Results 13–16 settle and what to test next (accepted, 2 rounds)
+
+`runs/research-2026-12-09T22-14-34-106Z-FA2Yd9/report.md` (topic `topics/weight-relationships-v8.txt`, commit c281bfb).
+Drafted by Codex; Claude and Codex both voted ready.
+- **Hypothesis:** the 0.8B index keeps the order of a width cut of a trained 2B-shaped parent; 9B → 4B is a second
+  instance within the tensors read. Mean |post-SwiGLU| (MLP) and mean |RMSNorm output| (residual) on varied text are
+  the best tested predictors. Not identified: the original score, corpus, number and timing of cuts, recovery budget,
+  the 4B key.
+- **For the pruning work:** further 0.8B MLP masks default to the child's own mixed-corpus mean |a| (it beat the
+  prefix by 0.063 nats/byte at 1,792, calibrated on the test sources); the index prefix stays as the zero-calibration
+  baseline and the mapped 2B activity as a challenger for this pair only. Results 9–12 keep their numbers and
+  registered verdict, relabelled as prefix performance under an inherited cut order; the nested-width training
+  reading is retired. A behavioural claim from a prefix mask needs a same-width alternative mask; forced closure
+  needs no rerun.
+- **Dissent:** a sensitivity score correlated with activity, possibly over several cuts, could give the same
+  permutation, and the released 2B is only a proxy for the cut-time parent. No mask decision depends on cut timing or
+  recovery tokens, so the attribution replay and further head-order tests are dropped; Chinese, multilingual and chat
+  calibration only if those workloads enter evaluation; the 19 GB 9B download is deferred.
+- **Plan.** Loss rule (at 1,792 neurons per layer; two document-disjoint calibration halves with equal token budgets;
+  a common evaluation set of code, repo prose, WikiText and MATH, nats/byte averaged with equal domain weight):
+  promote a challenger if its mean gain is ≥ 0.02 nats/byte, the paired 95% document-bootstrap interval excludes 0,
+  both calibration halves give a positive gain and no domain loses > 0.02. (1) CPU, 2–4 h: prefix vs child code-only
+  vs child mixed vs mapped-parent mixed activity, plus child mean |a| × down-column norm and L2-over-batch then mean;
+  code-only calibration is accepted as a substitute if its simultaneous upper bound on excess loss is ≤ 0.02 in every
+  domain. (2) CPU, 0.5–2 h: a staged cut (2,688, rescore, 1,792) vs the direct cut, judged by the same rule.
+  (3) GPU, ≤ 2 T4-h: a gradient key mean |a × ∂L/∂a| on the child vs child mixed activity.
+
 ## Harness v7 (2026-12-09): which key made the sort, and when (accepted, 1 round)
 
 `runs/research-2026-12-08T23-23-54-826Z-6i9w3C/report.md` (topic `topics/weight-relationships-v7.txt`). Drafted by
@@ -585,6 +612,13 @@ Codex both voted ready.
   rows in the `.part`). New T4 requests get HTTP 503 (free quota); `tools/colab/retry_pilot.ps1 -From <that zip>
   -Only '<same jobs>'` retries every 30 min. The Kaggle interactive session's state is unknown (Chrome extension not
   connected; the last batch version shows cancelled).
+- **Update 2026-12-10 15:20 IST:** Colab gave a T4 at 04:34 (`results_local/colab/20261210-0434/`).
+  `dense_edit:x1free` finished (232 graded draws: accuracy 0.40, cap hit 0.63, loop end 0.009; `results/x1/report.md`:
+  on set A, expected solves 20.0 of 30 cutting before the loop alarm vs 18.0 at it, paired difference −0.07
+  [−0.18, 0.05]). `dense:x1forced` (generation already complete) failed in grading: `run_arm.sh` grades every
+  `gen/dense__*` file, and `dense__g384__gen24.jsonl` needs `data/gen24.jsonl`, absent on that VM; so
+  `dense:x1forcedlong` and `dense:x1free` never started. Fixed (`run_arm.sh` builds `data/gen24.jsonl` before
+  grading when a g24 file is present); the three jobs restarted from that run's `results.zip`.
 - **Prefix test:** keep the registered readings, but report them as performance patterns: beating norm at three
   widths cannot identify nesting, and the 1/2 and 1/3 points have no known historical meaning. Keep norm and random.
 - **Next-session additions (2.0 T4-h, freeze before viewing losses):** (1) a sort key: per-neuron mean |post-SwiGLU
