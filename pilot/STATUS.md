@@ -496,6 +496,47 @@ windows each (code, repo prose, WikiText prose, MATH solutions; each split into 
   mean |RMSNorm output| and MLP neurons by mean |post-SwiGLU| over a mixed corpus, top units kept in descending
   order.
 
+### Result 17: harness v8 steps 1–2: L2-over-documents activity is the better pruning key at 1,792 (laptop CPU; 2026-12-11)
+
+`results_local/weights/v8_masks_cpu.py` (output `v8_masks_cpu.json`, `.md`) with the rule pre-registered in Harness v8.
+Qwen3.5-0.8B (the `dense` arm); every layer keeps 1,792 of 3,584 MLP neurons, the others are zeroed, no recovery
+training. Calibration: two document-disjoint halves of 6 windows of 256 tokens per domain (5.3k tokens each); the
+code-only arm uses code windows up to the same budget. Evaluation: a separate set of 32 code, 30 repo-prose,
+32 WikiText and 32 MATH windows (a repo file gives up to 3 windows and the bootstrap resamples files within each
+domain; WikiText paragraphs and MATH solutions come after those used by `heldout_text.jsonl` and `width_docs.jsonl`).
+Loss: nats per UTF-8 byte, mean of the four domains (dense 0.827). Gain = child-mixed loss − arm loss, averaged over
+the two halves; intervals are simultaneous 95% (Bonferroni over the 4 superiority tests). 248 min on the laptop
+(one restart; the run resumes from its saved documents, masks and losses).
+
+| arm (all at 1,792) | loss A / B | gain vs child mixed | simultaneous 95% | verdict |
+|---|---|---:|---|---|
+| prefix (indices 0–1,791) | 1.089 | −0.039 | [−0.048, −0.031] | baseline |
+| child mean \|a\|, mixed calibration (incumbent) | 1.051 / 1.049 | | | |
+| child mean \|a\|, code-only calibration | 1.070 / 1.070 | −0.020 | [−0.025, −0.013] | not a substitute |
+| child mean \|a\| × \|down column\| | 1.105 / 1.099 | −0.052 | [−0.056, −0.047] | keep incumbent |
+| **child L2 over documents per position, then mean** | 1.024 / 1.023 | **+0.027** | [+0.024, +0.031] | **PROMOTE** |
+| staged: 2,688, rescore, 1,792 | 1.047 / 1.046 | +0.004 | [+0.002, +0.006] | keep (below 0.02) |
+| mapped 2B-Base mean \|a\| | 1.059 / 1.053 | −0.006 | [−0.011, −0.001] | keep incumbent |
+
+- **The L2 key passes every condition**: +0.027 in both halves (0.0274, 0.0267) and in every domain (code +0.034,
+  repo prose +0.020, WikiText +0.020, MATH +0.035; lowest simultaneous domain bound +0.013). It becomes the default
+  MLP key for further 0.8B masks. Its mask shares 90% of kept neurons with mean |a|; at each position it takes the
+  root-sum-square over the calibration documents, so a neuron that fires hard in a few documents counts for more.
+- **The release's own sort key is not the loss-best key at this width.** Mean |a| predicts the index order best
+  (Result 15), and the L2 key beats it by 0.027 nats/byte: where the order came from and how best to cut further are
+  now separate questions.
+- **Code-only calibration is no substitute**: +0.029 on code but −0.044 on WikiText and −0.053 on MATH (excess-loss
+  upper bounds 0.057 and 0.070, rule ≤ 0.02).
+- **× down-column norm is worse than the prefix** on average (1.102 vs 1.089) and worse than child mixed in
+  every domain (−0.037 to −0.075).
+- **Staged rescoring** changes 4% of the kept neurons and gains 0.004: real (interval excludes 0) but below the
+  0.02 bar, so the direct cut stays.
+- **Mapped parent activity loses** 0.006 (WikiText −0.025). Ambiguous matches copy the child's decision: 1,676–2,103
+  of 3,584 neurons per layer in layers 0–2, 69–535 elsewhere. The child's own activity is enough; masks need no 2B.
+- **Limits:** zero-shot masks, one width, 256-token windows; the L2 key was computed over 24 calibration windows at
+  once and its ranking may move with that number. Harness v8 step 3 (GPU gradient key) should now be tested against
+  the L2 key as the incumbent.
+
 ### Prefix-utility job (prepared 2026-12-08; ran on Colab, Result 12)
 
 Tests the nested-width reading of Results 9–10 with held-out loss (`10_nll_bytes.py`, fp32, the 500 documents of
@@ -539,7 +580,8 @@ Drafted by Codex; Claude and Codex both voted ready.
   both calibration halves give a positive gain and no domain loses > 0.02. (1) CPU, 2–4 h: prefix vs child code-only
   vs child mixed vs mapped-parent mixed activity, plus child mean |a| × down-column norm and L2-over-batch then mean;
   code-only calibration is accepted as a substitute if its simultaneous upper bound on excess loss is ≤ 0.02 in every
-  domain. (2) CPU, 0.5–2 h: a staged cut (2,688, rescore, 1,792) vs the direct cut, judged by the same rule.
+  domain. (2) CPU, 0.5–2 h: a staged cut (2,688, rescore, 1,792) vs the direct cut, judged by the same rule. Steps 1–2 done:
+  Result 17 (the L2-over-documents key is promoted; code-only, staged and mapped-parent are not).
   (3) GPU, ≤ 2 T4-h: a gradient key mean |a × ∂L/∂a| on the child vs child mixed activity.
 
 ## Harness v7 (2026-12-09): which key made the sort, and when (accepted, 1 round)
@@ -619,6 +661,10 @@ Codex both voted ready.
   `gen/dense__*` file, and `dense__g384__gen24.jsonl` needs `data/gen24.jsonl`, absent on that VM; so
   `dense:x1forcedlong` and `dense:x1free` never started. Fixed (`run_arm.sh` builds `data/gen24.jsonl` before
   grading when a g24 file is present); the three jobs restarted from that run's `results.zip`.
+- **Update 2026-12-11 02:45 IST:** after a laptop restart and more HTTP 503s, the retry loop got a T4 at 02:32
+  (`results_local/colab/20261211-0232/`). `dense:x1forced` graded this time (the fix works); `dense:x1forcedlong`
+  (est 1.5 h) and then `dense:x1free` (est 3 h) are running. Docker Desktop had quit on its own while the laptop was
+  busy; `retry_pilot.ps1` now starts it again before each try.
 - **Prefix test:** keep the registered readings, but report them as performance patterns: beating norm at three
   widths cannot identify nesting, and the 1/2 and 1/3 points have no known historical meaning. Keep norm and random.
 - **Next-session additions (2.0 T4-h, freeze before viewing losses):** (1) a sort key: per-neuron mean |post-SwiGLU

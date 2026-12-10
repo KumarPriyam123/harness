@@ -1,0 +1,603 @@
+{
+ "docs": {
+  "code": {
+   "A": 26,
+   "B": 29,
+   "eval": 32
+  },
+  "repo_prose": {
+   "A": 17,
+   "B": 15,
+   "eval": 30
+  },
+  "wiki": {
+   "A": 24,
+   "B": 24,
+   "eval": 32
+  },
+  "math": {
+   "A": 24,
+   "B": 24,
+   "eval": 32
+  }
+ },
+ "cal_tokens": {
+  "A": {
+   "mixed": 5265,
+   "code": 5265
+  },
+  "B": {
+   "mixed": 5321,
+   "code": 5321
+  }
+ },
+ "overlap_with_child_mixed": {
+  "prefix": [
+   0.665,
+   0.666
+  ],
+  "child_mixed": [
+   1.0,
+   1.0
+  ],
+  "child_code": [
+   0.855,
+   0.852
+  ],
+  "child_x_down": [
+   0.887,
+   0.886
+  ],
+  "child_l2batch": [
+   0.898,
+   0.899
+  ],
+  "staged": [
+   0.956,
+   0.957
+  ],
+  "parent_mixed": [
+   0.779,
+   0.779
+  ]
+ },
+ "fallback": {
+  "A": [
+   {
+    "ambiguous": 1676,
+    "ambiguous_kept": 567,
+    "parent_slots": 1225
+   },
+   {
+    "ambiguous": 2103,
+    "ambiguous_kept": 730,
+    "parent_slots": 1062
+   },
+   {
+    "ambiguous": 1826,
+    "ambiguous_kept": 887,
+    "parent_slots": 905
+   },
+   {
+    "ambiguous": 306,
+    "ambiguous_kept": 66,
+    "parent_slots": 1726
+   },
+   {
+    "ambiguous": 282,
+    "ambiguous_kept": 90,
+    "parent_slots": 1702
+   },
+   {
+    "ambiguous": 181,
+    "ambiguous_kept": 43,
+    "parent_slots": 1749
+   },
+   {
+    "ambiguous": 293,
+    "ambiguous_kept": 90,
+    "parent_slots": 1702
+   },
+   {
+    "ambiguous": 69,
+    "ambiguous_kept": 27,
+    "parent_slots": 1765
+   },
+   {
+    "ambiguous": 71,
+    "ambiguous_kept": 12,
+    "parent_slots": 1780
+   },
+   {
+    "ambiguous": 87,
+    "ambiguous_kept": 32,
+    "parent_slots": 1760
+   },
+   {
+    "ambiguous": 99,
+    "ambiguous_kept": 36,
+    "parent_slots": 1756
+   },
+   {
+    "ambiguous": 89,
+    "ambiguous_kept": 24,
+    "parent_slots": 1768
+   },
+   {
+    "ambiguous": 109,
+    "ambiguous_kept": 28,
+    "parent_slots": 1764
+   },
+   {
+    "ambiguous": 143,
+    "ambiguous_kept": 44,
+    "parent_slots": 1748
+   },
+   {
+    "ambiguous": 476,
+    "ambiguous_kept": 158,
+    "parent_slots": 1634
+   },
+   {
+    "ambiguous": 192,
+    "ambiguous_kept": 97,
+    "parent_slots": 1695
+   },
+   {
+    "ambiguous": 368,
+    "ambiguous_kept": 155,
+    "parent_slots": 1637
+   },
+   {
+    "ambiguous": 236,
+    "ambiguous_kept": 73,
+    "parent_slots": 1719
+   },
+   {
+    "ambiguous": 535,
+    "ambiguous_kept": 200,
+    "parent_slots": 1592
+   },
+   {
+    "ambiguous": 318,
+    "ambiguous_kept": 114,
+    "parent_slots": 1678
+   },
+   {
+    "ambiguous": 500,
+    "ambiguous_kept": 189,
+    "parent_slots": 1603
+   },
+   {
+    "ambiguous": 475,
+    "ambiguous_kept": 165,
+    "parent_slots": 1627
+   },
+   {
+    "ambiguous": 453,
+    "ambiguous_kept": 142,
+    "parent_slots": 1650
+   },
+   {
+    "ambiguous": 279,
+    "ambiguous_kept": 101,
+    "parent_slots": 1691
+   }
+  ],
+  "B": [
+   {
+    "ambiguous": 1676,
+    "ambiguous_kept": 569,
+    "parent_slots": 1223
+   },
+   {
+    "ambiguous": 2103,
+    "ambiguous_kept": 732,
+    "parent_slots": 1060
+   },
+   {
+    "ambiguous": 1826,
+    "ambiguous_kept": 880,
+    "parent_slots": 912
+   },
+   {
+    "ambiguous": 306,
+    "ambiguous_kept": 70,
+    "parent_slots": 1722
+   },
+   {
+    "ambiguous": 282,
+    "ambiguous_kept": 92,
+    "parent_slots": 1700
+   },
+   {
+    "ambiguous": 181,
+    "ambiguous_kept": 49,
+    "parent_slots": 1743
+   },
+   {
+    "ambiguous": 293,
+    "ambiguous_kept": 82,
+    "parent_slots": 1710
+   },
+   {
+    "ambiguous": 69,
+    "ambiguous_kept": 29,
+    "parent_slots": 1763
+   },
+   {
+    "ambiguous": 71,
+    "ambiguous_kept": 11,
+    "parent_slots": 1781
+   },
+   {
+    "ambiguous": 87,
+    "ambiguous_kept": 30,
+    "parent_slots": 1762
+   },
+   {
+    "ambiguous": 99,
+    "ambiguous_kept": 33,
+    "parent_slots": 1759
+   },
+   {
+    "ambiguous": 89,
+    "ambiguous_kept": 23,
+    "parent_slots": 1769
+   },
+   {
+    "ambiguous": 109,
+    "ambiguous_kept": 27,
+    "parent_slots": 1765
+   },
+   {
+    "ambiguous": 143,
+    "ambiguous_kept": 45,
+    "parent_slots": 1747
+   },
+   {
+    "ambiguous": 476,
+    "ambiguous_kept": 153,
+    "parent_slots": 1639
+   },
+   {
+    "ambiguous": 192,
+    "ambiguous_kept": 96,
+    "parent_slots": 1696
+   },
+   {
+    "ambiguous": 368,
+    "ambiguous_kept": 157,
+    "parent_slots": 1635
+   },
+   {
+    "ambiguous": 236,
+    "ambiguous_kept": 71,
+    "parent_slots": 1721
+   },
+   {
+    "ambiguous": 535,
+    "ambiguous_kept": 200,
+    "parent_slots": 1592
+   },
+   {
+    "ambiguous": 318,
+    "ambiguous_kept": 96,
+    "parent_slots": 1696
+   },
+   {
+    "ambiguous": 500,
+    "ambiguous_kept": 164,
+    "parent_slots": 1628
+   },
+   {
+    "ambiguous": 475,
+    "ambiguous_kept": 160,
+    "parent_slots": 1632
+   },
+   {
+    "ambiguous": 453,
+    "ambiguous_kept": 150,
+    "parent_slots": 1642
+   },
+   {
+    "ambiguous": 279,
+    "ambiguous_kept": 98,
+    "parent_slots": 1694
+   }
+  ]
+ },
+ "loss": {
+  "dense": {
+   "mean": 0.8271672094086933,
+   "by_domain": {
+    "code": 0.8831966719941464,
+    "repo_prose": 1.1986010638435145,
+    "wiki": 0.7218918405878496,
+    "math": 0.504979261209263
+   }
+  },
+  "prefix": {
+   "A": {
+    "mean": 1.0892028877761928,
+    "by_domain": {
+     "code": 1.140804213106989,
+     "repo_prose": 1.3777746496588135,
+     "wiki": 1.062462732215298,
+     "math": 0.7757699561236703
+    }
+   },
+   "B": {
+    "mean": 1.0892028877761928,
+    "by_domain": {
+     "code": 1.140804213106989,
+     "repo_prose": 1.3777746496588135,
+     "wiki": 1.062462732215298,
+     "math": 0.7757699561236703
+    }
+   }
+  },
+  "child_mixed": {
+   "A": {
+    "mean": 1.0510327985998642,
+    "by_domain": {
+     "code": 1.1005168686369935,
+     "repo_prose": 1.3500428124501291,
+     "wiki": 0.9939312138635832,
+     "math": 0.759640299448751
+    }
+   },
+   "B": {
+    "mean": 1.0494410044591123,
+    "by_domain": {
+     "code": 1.0926153377144636,
+     "repo_prose": 1.356237225818273,
+     "wiki": 0.992402132221531,
+     "math": 0.7565093220821819
+    }
+   }
+  },
+  "child_code": {
+   "A": {
+    "mean": 1.070128973756013,
+    "by_domain": {
+     "code": 1.070999396775297,
+     "repo_prose": 1.363989646447896,
+     "wiki": 1.0369412421789077,
+     "math": 0.808585609621951
+    }
+   },
+   "B": {
+    "mean": 1.069525022065733,
+    "by_domain": {
+     "code": 1.0638655679668496,
+     "repo_prose": 1.3633545556159354,
+     "wiki": 1.0365142509387348,
+     "math": 0.8143657137414125
+    }
+   }
+  },
+  "child_x_down": {
+   "A": {
+    "mean": 1.1051218751130665,
+    "by_domain": {
+     "code": 1.1352633904554172,
+     "repo_prose": 1.4016757014478738,
+     "wiki": 1.0783737370913022,
+     "math": 0.8051746714576724
+    }
+   },
+   "B": {
+    "mean": 1.0990963086480598,
+    "by_domain": {
+     "code": 1.1315839413397326,
+     "repo_prose": 1.4034850575074018,
+     "wiki": 1.0576954366500997,
+     "math": 0.8036207990950044
+    }
+   }
+  },
+  "child_l2batch": {
+   "A": {
+    "mean": 1.0236727664171248,
+    "by_domain": {
+     "code": 1.0615160707942026,
+     "repo_prose": 1.33298085868448,
+     "wiki": 0.9774016509123467,
+     "math": 0.7227924852774699
+    }
+   },
+   "B": {
+    "mean": 1.0227170865805324,
+    "by_domain": {
+     "code": 1.0637422321799272,
+     "repo_prose": 1.3334648034783927,
+     "wiki": 0.9698061553200757,
+     "math": 0.7238551553437342
+    }
+   }
+  },
+  "staged": {
+   "A": {
+    "mean": 1.0466922959168417,
+    "by_domain": {
+     "code": 1.0991875608524162,
+     "repo_prose": 1.3471459104762606,
+     "wiki": 0.9884262673740966,
+     "math": 0.7520094449645932
+    }
+   },
+   "B": {
+    "mean": 1.0463803327559573,
+    "by_domain": {
+     "code": 1.0924183828388145,
+     "repo_prose": 1.354497538593086,
+     "wiki": 0.987810332925422,
+     "math": 0.750795076666507
+    }
+   }
+  },
+  "parent_mixed": {
+   "A": {
+    "mean": 1.0590525563316893,
+    "by_domain": {
+     "code": 1.0905442563359609,
+     "repo_prose": 1.3516170604425994,
+     "wiki": 1.0252472095626741,
+     "math": 0.7688016989855225
+    }
+   },
+   "B": {
+    "mean": 1.0528426968438993,
+    "by_domain": {
+     "code": 1.087537660427436,
+     "repo_prose": 1.3591409752295873,
+     "wiki": 1.011455009542082,
+     "math": 0.753237142176492
+    }
+   }
+  }
+ },
+ "comparisons": {
+  "parent_mixed": {
+   "gain": -0.0057,
+   "lo": -0.0108,
+   "hi": -0.0006,
+   "gain_by_half": [
+    -0.008,
+    -0.0034
+   ],
+   "gain_by_domain": {
+    "code": 0.0075,
+    "repo_prose": -0.0022,
+    "wiki": -0.0252,
+    "math": -0.0029
+   },
+   "domain_gain_lower": {
+    "code": -0.0043,
+    "repo_prose": -0.009,
+    "wiki": -0.0349,
+    "math": -0.0162
+   }
+  },
+  "child_x_down": {
+   "gain": -0.0519,
+   "lo": -0.0564,
+   "hi": -0.0473,
+   "gain_by_half": [
+    -0.0541,
+    -0.0497
+   ],
+   "gain_by_domain": {
+    "code": -0.0369,
+    "repo_prose": -0.0494,
+    "wiki": -0.0749,
+    "math": -0.0463
+   },
+   "domain_gain_lower": {
+    "code": -0.0472,
+    "repo_prose": -0.0556,
+    "wiki": -0.0828,
+    "math": -0.0581
+   }
+  },
+  "child_l2batch": {
+   "gain": 0.027,
+   "lo": 0.0235,
+   "hi": 0.0305,
+   "gain_by_half": [
+    0.0274,
+    0.0267
+   ],
+   "gain_by_domain": {
+    "code": 0.0339,
+    "repo_prose": 0.0199,
+    "wiki": 0.0196,
+    "math": 0.0348
+   },
+   "domain_gain_lower": {
+    "code": 0.0273,
+    "repo_prose": 0.0142,
+    "wiki": 0.0128,
+    "math": 0.0263
+   }
+  },
+  "staged": {
+   "gain": 0.0037,
+   "lo": 0.0016,
+   "hi": 0.0059,
+   "gain_by_half": [
+    0.0043,
+    0.0031
+   ],
+   "gain_by_domain": {
+    "code": 0.0008,
+    "repo_prose": 0.0023,
+    "wiki": 0.005,
+    "math": 0.0067
+   },
+   "domain_gain_lower": {
+    "code": -0.0035,
+    "repo_prose": -0.0003,
+    "wiki": 0.0014,
+    "math": 0.0012
+   }
+  },
+  "prefix": {
+   "gain": -0.039,
+   "lo": -0.0476,
+   "hi": -0.0306,
+   "gain_by_half": [
+    -0.0382,
+    -0.0398
+   ],
+   "gain_by_domain": {
+    "code": -0.0442,
+    "repo_prose": -0.0246,
+    "wiki": -0.0693,
+    "math": -0.0177
+   },
+   "domain_gain_lower": {
+    "code": -0.0632,
+    "repo_prose": -0.0341,
+    "wiki": -0.0888,
+    "math": -0.0338
+   }
+  },
+  "child_code": {
+   "gain": -0.0196,
+   "lo": -0.0253,
+   "hi": -0.0134,
+   "gain_by_half": [
+    -0.0191,
+    -0.0201
+   ],
+   "gain_by_domain": {
+    "code": 0.0291,
+    "repo_prose": -0.0105,
+    "wiki": -0.0436,
+    "math": -0.0534
+   },
+   "domain_gain_lower": {
+    "code": 0.0196,
+    "repo_prose": -0.0162,
+    "wiki": -0.0566,
+    "math": -0.0704
+   }
+  }
+ },
+ "verdicts": {
+  "parent_mixed": "keep child_mixed",
+  "child_x_down": "keep child_mixed",
+  "child_l2batch": "PROMOTE",
+  "staged": "keep child_mixed",
+  "child_code": "keep mixed calibration"
+ },
+ "child_code_excess_upper_by_domain": {
+  "code": -0.0196,
+  "repo_prose": 0.0162,
+  "wiki": 0.0566,
+  "math": 0.0704
+ },
+ "minutes": 247.9
+}

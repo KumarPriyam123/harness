@@ -124,7 +124,7 @@ class Qwen35:
         o = rms(out, self.eps) * self.W(l, "linear_attn.norm.weight") * F.silu(z)
         return o.reshape(B, T, nv * dv) @ self.W(l, "linear_attn.out_proj.weight").T
 
-    def run(self, docs, mlp_hook=None, resid_hook=None, want_loss=False, layers=None):
+    def run(self, docs, mlp_hook=None, resid_hook=None, want_loss=False, layers=None, mlp_mask=None):
         B, T = len(docs), max(len(d) for d in docs)
         ids = torch.zeros(B, T, dtype=torch.long)
         mask = torch.zeros(B, T, dtype=torch.bool)
@@ -139,6 +139,8 @@ class Qwen35:
             h = h + (self.attention(l, x, cs) if types[l] == "full_attention" else self.deltanet(l, x))
             x = self.norm1p(h, self.W(l, "post_attention_layernorm.weight"))
             act = F.silu(x @ self.W(l, "mlp.gate_proj.weight").T) * (x @ self.W(l, "mlp.up_proj.weight").T)
+            if mlp_mask is not None:  # {layer: [inter] 0/1}: dropped neurons contribute nothing
+                act = act * mlp_mask[l]
             if mlp_hook:
                 mlp_hook(l, act, mask)
             h = h + act @ self.W(l, "mlp.down_proj.weight").T
