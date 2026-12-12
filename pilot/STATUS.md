@@ -696,6 +696,8 @@ Codex both voted ready.
   nothing of `dense:x1free`. Restarted from its `results_partial.zip` on a T4 at 08:49
   (`results_local/colab/20261212-0847/`). `run_pilot.ps1` now retries uploads (the 19.6 MB one timed out twice).
   Docker Desktop seems to stop when the terminal tab that started it is closed, so keep the retry tab open.
+  Pace: 855 continuations averaging ~5,600 tokens finish in waves of ~64 per ~25 min, so `dense:x1forcedlong`
+  takes about 5 h (not 1.5 h) and may need a second VM; `dense:x1free` follows.
 - **Prefix test:** keep the registered readings, but report them as performance patterns: beating norm at three
   widths cannot identify nesting, and the 1/2 and 1/3 points have no known historical meaning. Keep norm and random.
 - **Next-session additions (2.0 T4-h, freeze before viewing losses):** (1) a sort key: per-neuron mean |post-SwiGLU
