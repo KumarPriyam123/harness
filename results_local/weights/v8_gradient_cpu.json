@@ -1,0 +1,135 @@
+{
+ "rule": "promote only if the v8 loss rule passes against both incumbents",
+ "info": {
+  "tokens": {
+   "A": 5265,
+   "B": 5321
+  },
+  "overlap": {
+   "prefix": [
+    0.638,
+    0.639
+   ],
+   "child_mixed": [
+    0.85,
+    0.851
+   ],
+   "child_l2batch": [
+    0.834,
+    0.834
+   ],
+   "half A vs B": 0.891
+  }
+ },
+ "loss": {
+  "grad_mixed": {
+   "A": {
+    "mean": 1.0543558981962864,
+    "by_domain": {
+     "code": 1.0837050180949137,
+     "repo_prose": 1.3449397223667199,
+     "wiki": 1.032622578790896,
+     "math": 0.7561562735326159
+    }
+   },
+   "B": {
+    "mean": 1.054732479616497,
+    "by_domain": {
+     "code": 1.0783552615228527,
+     "repo_prose": 1.3476872994179265,
+     "wiki": 1.023536836008131,
+     "math": 0.769350521517078
+    }
+   }
+  },
+  "child_mixed": {
+   "A": {
+    "mean": 1.0510327985998642,
+    "by_domain": {
+     "code": 1.1005168686369935,
+     "repo_prose": 1.3500428124501291,
+     "wiki": 0.9939312138635832,
+     "math": 0.759640299448751
+    }
+   },
+   "B": {
+    "mean": 1.0494410044591123,
+    "by_domain": {
+     "code": 1.0926153377144636,
+     "repo_prose": 1.356237225818273,
+     "wiki": 0.992402132221531,
+     "math": 0.7565093220821819
+    }
+   }
+  },
+  "child_l2batch": {
+   "A": {
+    "mean": 1.0236727664171248,
+    "by_domain": {
+     "code": 1.0615160707942026,
+     "repo_prose": 1.33298085868448,
+     "wiki": 0.9774016509123467,
+     "math": 0.7227924852774699
+    }
+   },
+   "B": {
+    "mean": 1.0227170865805324,
+    "by_domain": {
+     "code": 1.0637422321799272,
+     "repo_prose": 1.3334648034783927,
+     "wiki": 0.9698061553200757,
+     "math": 0.7238551553437342
+    }
+   }
+  }
+ },
+ "comparisons": {
+  "child_mixed": {
+   "gain": -0.0043,
+   "lo": -0.0087,
+   "hi": 0.0004,
+   "gain_by_half": [
+    -0.0033,
+    -0.0053
+   ],
+   "gain_by_domain": {
+    "code": 0.0155,
+    "repo_prose": 0.0068,
+    "wiki": -0.0349,
+    "math": -0.0047
+   },
+   "domain_gain_lower": {
+    "code": 0.0073,
+    "repo_prose": -0.0013,
+    "wiki": -0.041,
+    "math": -0.0167
+   },
+   "passes": false,
+   "material_gain_ruled_out": true
+  },
+  "child_l2batch": {
+   "gain": -0.0313,
+   "lo": -0.0352,
+   "hi": -0.0275,
+   "gain_by_half": [
+    -0.0307,
+    -0.032
+   ],
+   "gain_by_domain": {
+    "code": -0.0184,
+    "repo_prose": -0.0131,
+    "wiki": -0.0545,
+    "math": -0.0394
+   },
+   "domain_gain_lower": {
+    "code": -0.0261,
+    "repo_prose": -0.0183,
+    "wiki": -0.0606,
+    "math": -0.0518
+   },
+   "passes": false,
+   "material_gain_ruled_out": true
+  }
+ },
+ "verdict": "keep child_l2batch"
+}

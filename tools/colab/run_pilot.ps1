@@ -20,6 +20,15 @@ function Get-Remote([string]$code) {
     ($code | & $c exec -s $Session --timeout 120 2>&1 | ForEach-Object { "$_" -replace "\x1b\[[0-9;]*m", '' }) -join "`n"
 }
 function Log([string]$m) { Write-Host "$(Get-Date -Format T)  $m" }
+function Send-File([string]$from, [string]$to) {  # uploads time out on a busy line: try up to 5 times
+    for ($k = 1; $k -le 5; $k++) {
+        & $c upload -s $Session $from $to
+        if (-not $LASTEXITCODE) { return }
+        Log "upload of $from failed (try $k of 5)"
+        Start-Sleep 10
+    }
+    throw "upload of $from failed 5 times"
+}
 
 if ($Attach) {
     $out = $Attach
@@ -33,9 +42,9 @@ if ($Attach) {
 
     $live = (& $c sessions 2>&1 | Out-String)
     if ($live -notmatch "\[$([regex]::Escape($Session))\]") { Invoke-Colab new -s $Session --gpu $Gpu }
-    Invoke-Colab upload -s $Session tools/colab/.tmp/scripts.zip /content/scripts.zip
-    Invoke-Colab upload -s $Session tools/colab/.tmp/results.zip /content/results.zip
-    Invoke-Colab upload -s $Session tools/colab/.tmp/pilot_run.py /content/pilot_run.py
+    Send-File tools/colab/.tmp/scripts.zip /content/scripts.zip
+    Send-File tools/colab/.tmp/results.zip /content/results.zip
+    Send-File tools/colab/.tmp/pilot_run.py /content/pilot_run.py
     if ($Only -notmatch '^[\w:,]*$') { throw "-Only takes comma-separated job ids: $Only" }
     $started = Get-Remote ("import subprocess; subprocess.run('rm -f /content/results_final.zip; PILOT_DEADLINE_H=$DeadlineH " +
         "PILOT_ONLY=$Only " +

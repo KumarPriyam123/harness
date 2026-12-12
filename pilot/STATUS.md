@@ -537,6 +537,31 @@ the two halves; intervals are simultaneous 95% (Bonferroni over the 4 superiorit
   once and its ranking may move with that number. Harness v8 step 3 (GPU gradient key) should now be tested against
   the L2 key as the incumbent.
 
+### Result 18: harness v8 step 3: the gradient key does not beat activity; the L2 key stays (laptop CPU; 2026-12-12)
+
+`results_local/weights/v8_gradient_cpu.py` (output `v8_gradient_cpu.json`, `.md`). Key: mean over calibration tokens of
+|a × ∂L/∂a| per post-SwiGLU neuron of the dense 0.8B, L the summed next-token loss, on the same mixed windows as
+Result 17. The plan put this on a T4; it ran on the laptop in 41 min by backpropagating one layer at a time, with the
+documents and per-arm losses saved by steps 1–2, so every comparison is paired. Rule fixed before the run: promote
+only if the v8 loss rule passes against both child mean |a| and the L2 key (intervals Bonferroni over the two).
+**Gradient check:** against central finite differences of the plain forward pass (all neurons of a layer, and its
+strongest neuron, scaled by ±2%) in layers 0, 3, 12 and 23, the largest relative difference is 0.003.
+
+| gradient mask at 1,792 vs | gain | simultaneous 95% | half A / B | MATH | gain ≥ 0.02 |
+|---|---:|---|---|---:|---|
+| child mean \|a\| (1.051 / 1.049) | −0.004 | [−0.009, +0.000] | −0.003 / −0.005 | −0.005 | ruled out |
+| child L2 over documents (1.024 / 1.023) | −0.031 | [−0.035, −0.028] | −0.031 / −0.032 | −0.039 | ruled out |
+
+- **Not promoted.** The gradient mask scores 1.054 / 1.055 nats/byte: level with mean |a| and 0.031 worse than the L2
+  key, which it trails in all four domains (code −0.018, repo prose −0.013, WikiText −0.054, MATH −0.039).
+- Against mean |a| the sign depends on the domain: code +0.016, repo prose +0.007, MATH −0.005, WikiText −0.035.
+- It is a different mask: 85% of kept neurons shared with mean |a|, 83% with the L2 key, 64% with the prefix; halves
+  A and B agree on 89%.
+- A first-order score describes small changes to one neuron at a time, while this cut removes half of them at once.
+  That may be why it does not help here; it was not tested.
+- **Harness v8's plan is complete.** Default MLP key for further 0.8B masks: the L2 key of Result 17. Limits as there:
+  zero-shot masks, one width, 256-token windows, 24 calibration windows per half.
+
 ### Prefix-utility job (prepared 2026-12-08; ran on Colab, Result 12)
 
 Tests the nested-width reading of Results 9–10 with held-out loss (`10_nll_bytes.py`, fp32, the 500 documents of
@@ -582,7 +607,8 @@ Drafted by Codex; Claude and Codex both voted ready.
   code-only calibration is accepted as a substitute if its simultaneous upper bound on excess loss is ≤ 0.02 in every
   domain. (2) CPU, 0.5–2 h: a staged cut (2,688, rescore, 1,792) vs the direct cut, judged by the same rule. Steps 1–2 done:
   Result 17 (the L2-over-documents key is promoted; code-only, staged and mapped-parent are not).
-  (3) GPU, ≤ 2 T4-h: a gradient key mean |a × ∂L/∂a| on the child vs child mixed activity.
+  (3) GPU, ≤ 2 T4-h: a gradient key mean |a × ∂L/∂a| on the child vs child mixed activity. Step 3 done on the CPU:
+  Result 18 (not promoted).
 
 ## Harness v7 (2026-12-09): which key made the sort, and when (accepted, 1 round)
 
@@ -663,8 +689,13 @@ Codex both voted ready.
   grading when a g24 file is present); the three jobs restarted from that run's `results.zip`.
 - **Update 2026-12-11 02:45 IST:** after a laptop restart and more HTTP 503s, the retry loop got a T4 at 02:32
   (`results_local/colab/20261211-0232/`). `dense:x1forced` graded this time (the fix works); `dense:x1forcedlong`
-  (est 1.5 h) and then `dense:x1free` (est 3 h) are running. Docker Desktop had quit on its own while the laptop was
-  busy; `retry_pilot.ps1` now starts it again before each try.
+  (est 1.5 h) and then `dense:x1free` (est 3 h) are running. Docker Desktop was down again by 02:14;
+  `retry_pilot.ps1` now starts it before each try.
+- **Update 2026-12-12 09:30 IST:** that run was lost on the 11th (last partial results 03:36; probably the laptop
+  slept, as the keep-awake hold ends when the Claude session goes idle). Saved: `dense:x1forced` graded, 67 rows of `dense:x1forcedlong`,
+  nothing of `dense:x1free`. Restarted from its `results_partial.zip` on a T4 at 08:49
+  (`results_local/colab/20261212-0847/`). `run_pilot.ps1` now retries uploads (the 19.6 MB one timed out twice).
+  Docker Desktop seems to stop when the terminal tab that started it is closed, so keep the retry tab open.
 - **Prefix test:** keep the registered readings, but report them as performance patterns: beating norm at three
   widths cannot identify nesting, and the 1/2 and 1/3 points have no known historical meaning. Keep norm and random.
 - **Next-session additions (2.0 T4-h, freeze before viewing losses):** (1) a sort key: per-neuron mean |post-SwiGLU
