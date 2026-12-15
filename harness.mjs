@@ -99,7 +99,7 @@ async function main() {
       console.log('Open this session directory in each app: ' + dir);
       for (const agent of agents) console.log(agent + ': Read JOIN.md and participate as ' + agent + ' until DONE.');
     } else ask = demo ? demoClient : liveClient(commands, { cwd, timeout, signal: controller.signal });
-    const result = await debate({ topic, agents, rounds, ask, emit,
+    const result = await debate({ topic, agents, rounds, ask, emit, signal: controller.signal,
       progress: (stage, round) => console.log(round === 0 ? '\nIndependent research' : '\nRound ' + round + ' | ' + stage) });
     const file = path.join(dir, 'report.md');
     writeFileSync(file, report(result, demo));
