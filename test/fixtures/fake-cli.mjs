@@ -3,7 +3,7 @@
 // fake-codex.mjs say which CLI it is (otherwise it guesses from the arguments). It answers research turns with the
 // scripted demo content and prints each provider's real output format. FAKE_CLAUDE, FAKE_GEMINI or FAKE_CODEX selects a behaviour per participant:
 //   ok (default) | blocked | quota | approval | hang | garbage
-// FAKE_LOG names a file that receives one JSON line per call: { agent, args, phase }.
+// FAKE_LOG names a file that receives one JSON line per call: { agent, args, phase }. FAKE_DELAY_<AGENT> delays the reply.
 import { appendFileSync, readFileSync } from 'node:fs';
 import { demoClient } from '../../lib/demo.mjs';
 
@@ -24,6 +24,9 @@ function fail(text, code = 1) {
   process.stdout.write(text);
   process.exit(code);
 }
+// FAKE_DELAY_<AGENT> (ms) holds the reply back, so tests can fix which of two parallel calls finishes first.
+const wait = Number(process.env['FAKE_DELAY_' + agent.toUpperCase()] ?? 0);
+if (wait) await new Promise(resolve => setTimeout(resolve, wait));
 if (mode === 'hang') setTimeout(() => {}, 600_000);
 else if (mode === 'blocked' && agent === 'claude') {
   fail(JSON.stringify({ type: 'result', subtype: 'success', is_error: true, api_error_status: 403, api_error_code: 'oauth_not_allowed_for_organization',

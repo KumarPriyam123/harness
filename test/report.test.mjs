@@ -66,3 +66,12 @@ test('a run at the maximum number of rounds offers no impossible continuation', 
   assert.match(text, /The run used the maximum of 8 rounds\./);
   assert.doesNotMatch(text, /--rounds/);
 });
+
+test('votes are listed in panel order, whatever order they arrived in', () => {
+  const reviews = [{ from: 'codex', verdict: 'ready', reason: 'OK', nextQuestion: '' }, { from: 'gemini', verdict: 'revise', reason: 'Gap', nextQuestion: 'Why?' },
+    { from: 'claude', verdict: 'ready', reason: 'Fine', nextQuestion: '' }];
+  const reviewed = { draft, by: 'codex', round: 1, reviews, reviewers: ['claude', 'gemini', 'codex'] };
+  const text = render({ ...base, agents: ['claude', 'gemini', 'codex'], outcome: 'round-limit', rounds: 1, reviewed, draft, draftBy: 'codex', draftRound: 1 });
+  assert.match(text, /gemini still voted revise and claude and codex voted ready/);
+  assert.match(text, /- \*\*claude \(ready\)\*\*[^\n]*\n- \*\*gemini \(revise\)\*\*[^\n]*\n- \*\*codex \(ready\)\*\*/);
+});

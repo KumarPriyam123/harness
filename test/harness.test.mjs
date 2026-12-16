@@ -61,7 +61,9 @@ test('a blocked participant is reported plainly and the others finish the run', 
 
 test('a run stopped by a usage limit writes a report, and resume finishes it without repeating work', async t => {
   const { run, runs, calls } = setup(t);
-  const stopped = await run(['run', '--question-file', writeQuestion(t), '--agents', 'claude,codex'], { FAKE_CODEX: 'quota' });
+  // Codex's limit arrives after claude's research is done. (Had it come first, claude's call would be cancelled to save
+  // quota and asked for again on resume, which is also correct, but not what this test checks.)
+  const stopped = await run(['run', '--question-file', writeQuestion(t), '--agents', 'claude,codex'], { FAKE_CODEX: 'quota', FAKE_DELAY_CODEX: '2000' });
   assert.equal(stopped.code, 2, stopped.stderr);
   const [dir] = runs();
   assert.match(stopped.stderr, /Stopped: codex hit a usage or rate limit/);
