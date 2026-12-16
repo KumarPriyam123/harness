@@ -73,10 +73,10 @@ test('a run stopped by a usage limit writes a report, and resume finishes it wit
   assert.match(status.stdout, /State {5}stopped: .*usage limit.* Continue with: .*resume/);
 
   // Another live process holding the run's lock keeps a second resume out.
-  writeFileSync(path.join(dir, 'run.lock'), String(process.pid));
+  writeFileSync(path.join(dir, 'run.lock'), process.pid + ' resume');
   const busy = await run(['resume', dir]);
   assert.equal(busy.code, 1);
-  assert.match(busy.stderr, /Another process \(\d+\) is working on this run/);
+  assert.match(busy.stderr, /Another process \(\d+, resume\) is working on this run/);
   assert.match((await run(['status', dir])).stdout, /State {5}resuming: process \d+ holds this run/);
   rmSync(path.join(dir, 'run.lock'));
   // A process killed while writing leaves half a line; resume cuts it off instead of appending to it.

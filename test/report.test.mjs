@@ -43,6 +43,7 @@ test('a long question is shortened in the title and kept in full at the end', ()
 test('commands and links cannot be broken by backticks or character references', () => {
   assert.equal(code('node harness.mjs resume runs/a`b'), '``node harness.mjs resume runs/a`b``');
   assert.equal(code('`x'), '`` `x ``');
+  assert.equal(code('resume "runs/A  B"'), '`resume "runs/A  B"`');
   const tricky = { ...source, url: 'https://example.org/?a=1&b=2&commat;' };
   const reviewed = { draft, by: 'codex', round: 1, reviews: [{ from: 'claude', verdict: 'ready', reason: 'Fine', nextQuestion: '' }], reviewers: ['claude'] };
   const text = render({ ...base, sources: [tricky], outcome: 'accepted', rounds: 1, reviewed, draft, draftBy: 'codex', draftRound: 1 });

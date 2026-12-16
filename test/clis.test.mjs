@@ -31,6 +31,12 @@ test('provider failures are classified by what the participant can do about them
   assert.equal(classify('Authentication service unavailable (503)'), 'transient');
   assert.equal(classify('Disk quota exceeded'), 'other');
   assert.equal(classify('Web fetch failed: 403 Forbidden'), 'other');
+  assert.equal(classify('Web fetch failed: 401 Unauthorized'), 'other');
+  assert.equal(classify('HTTP 429: usage limit of 500 requests reached'), 'quota');
+  assert.equal(classify('API Error: 500 Internal server error'), 'transient');
+  assert.equal(classify('Overloaded (529 overloaded_error)'), 'transient');
+  assert.equal(classify('Invalid bearer token (401 authentication_error)'), 'auth');
+  assert.equal(classify('Your authentication token has expired. Please try signing in again.'), 'auth');
   assert.equal(classify('unexpected status 401 Unauthorized: Missing bearer authentication'), 'auth');
   assert.equal(classify('Incorrect API key provided (invalid_api_key)'), 'auth');
   assert.equal(retryHint("You've hit your usage limit. Upgrade to Pro or try again at Dec 6th, 2026 1:08 AM."), 'try again at Dec 6th, 2026 1:08 AM');

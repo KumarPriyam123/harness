@@ -176,7 +176,7 @@ async function start(command, words, values) {
   const codex = commands.codex ? codexSettings() : undefined;
   const launch = { kind: 'start', version: TRANSCRIPT_VERSION, harness: version, mode, topic, agents, joined, maxRounds: rounds, timeout,
     ...(codex ? { codex: { isolatedConfig: codex.isolated, model: codex.model ?? 'default', effort: codex.effort ?? 'default' } } : {}) };
-  const unlock = lockRun(dir);
+  const unlock = lockRun(dir, 'run');
   try {
     return await execute({ dir, start: launch, launch, commands });
   } finally {
@@ -190,7 +190,7 @@ async function resume(words, values) {
   const dir = path.resolve(words[0]);
   readEvents(dir); // a missing or unreadable transcript is reported before anything else
   // The lock is held from here to the end, through --wait, so a second resume cannot run the same turns.
-  const unlock = lockRun(dir);
+  const unlock = lockRun(dir, 'resume');
   try {
     const repaired = repairTail(dir);
     if (repaired) console.error('transcript.jsonl: ' + repaired + ' (left by a process that stopped while writing).');
@@ -198,6 +198,7 @@ async function resume(words, values) {
     const summary = summarize(events);
     const start = events.find(e => e.kind === 'start');
     if (summary.state === 'running') throw new Error('This run is still running (process ' + summary.pid + '). Follow it with status --follow.');
+    if (summary.state === 'failed') throw new Error('This run ended with an error that resume cannot fix: ' + firstLine(summary.status, 300));
     if (start.mode === 'demo') throw new Error('The demo cannot be resumed. Run it again.');
     if (summary.outcome === 'accepted') throw new Error('The panel already accepted this run. Start a new run for a new question.');
     if (summary.outcome === 'round-limit' && summary.maxRounds >= MAX_ROUNDS) {
@@ -244,7 +245,7 @@ async function rebuild(words) {
   if (!words[0]) throw new Error('Name the run directory.');
   const dir = path.resolve(words[0]);
   readEvents(dir);
-  const unlock = lockRun(dir);
+  const unlock = lockRun(dir, 'report');
   try {
     const events = readEvents(dir);
     const summary = summarize(events);
@@ -289,7 +290,8 @@ function statusLines(dir, summary) {
   const sentence = text => clip(text, 300).replace(/[.\s]*$/, '.');
   const owner = lockOwner(dir);
   if (summary.state === 'running') lines.push('State     running (process ' + summary.pid + '): ' + where);
-  else if (owner) lines.push('State     resuming: process ' + owner + ' holds this run (it may be waiting for the CLIs with --wait).');
+  else if (owner?.purpose === 'resume') lines.push('State     resuming: process ' + owner.pid + ' holds this run (it may be waiting for the CLIs with --wait).');
+  else if (owner) lines.push('State     busy: process ' + owner.pid + ' is running ' + (owner.purpose ?? 'a command') + ' on this run.');
   else if (summary.state === 'finished') lines.push('State     finished: ' + sentence(summary.status) + resumeHint);
   else if (summary.state === 'stopped') lines.push('State     stopped: ' + sentence(summary.status) + resumeHint);
   else if (summary.state === 'dead') lines.push('State     ended without a final event during ' + where + '.' + resumeHint);
@@ -309,7 +311,8 @@ async function status(words, values) {
   console.log(statusLines(dir, summary).join('\n'));
   if (!values.follow) return;
   let seen = events.length;
-  while (summary.state === 'running') {
+  // A resume that is still waiting for its CLIs holds the lock before it writes anything: keep following it.
+  while (summary.state === 'running' || lockOwner(dir)) {
     await delay(2000);
     events = readEvents(dir);
     for (const event of events.slice(seen)) show(event);

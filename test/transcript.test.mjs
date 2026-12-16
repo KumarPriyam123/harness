@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { lastTerminal, lockRun, readEvents, repairTail } from '../lib/transcript.mjs';
+import { lastTerminal, lockOwner, lockRun, readEvents, repairTail } from '../lib/transcript.mjs';
 
 function folder(t, text) {
   const dir = mkdtempSync(path.join(tmpdir(), 'transcript-test-'));
@@ -34,12 +35,33 @@ test('a broken line in the middle is an error', t => {
 
 test('one process at a time holds a run; a lock left by an ended process is taken over', t => {
   const dir = folder(t);
-  writeFileSync(path.join(dir, 'run.lock'), '999999999');
-  const release = lockRun(dir);
-  assert.equal(readFileSync(path.join(dir, 'run.lock'), 'utf8'), String(process.pid));
+  writeFileSync(path.join(dir, 'run.lock'), '999999999 resume');
+  const release = lockRun(dir, 'report');
+  assert.equal(readFileSync(path.join(dir, 'run.lock'), 'utf8'), process.pid + ' report');
+  assert.deepEqual(lockOwner(dir), { pid: process.pid, purpose: 'report' });
   release();
-  writeFileSync(path.join(dir, 'run.lock'), String(process.ppid));
-  assert.throws(() => lockRun(dir), /Another process \(\d+\) is working on this run/);
+  assert.equal(lockOwner(dir), undefined);
+  writeFileSync(path.join(dir, 'run.lock'), process.ppid + ' resume');
+  assert.throws(() => lockRun(dir), /Another process \(\d+, resume\) is working on this run/);
+  assert.deepEqual(readdirSync(dir), ['run.lock']); // no private or stale names left behind
+});
+
+test('processes that start on the same run at once get exactly one lock, also when taking over a stale one', async t => {
+  const script = "import { lockRun } from " + JSON.stringify(new URL('../lib/transcript.mjs', import.meta.url).href) + ";" +
+    "try { lockRun(process.argv[1], 'resume'); console.log('locked'); setTimeout(() => {}, 5000); } catch (e) { console.log(e.message); }";
+  for (const stale of [false, true]) {
+    const dir = folder(t);
+    if (stale) writeFileSync(path.join(dir, 'run.lock'), '999999999 resume');
+    const outputs = await Promise.all(Array.from({ length: 6 }, () => new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, ['--input-type=module', '-e', script, dir], { windowsHide: true });
+      let out = '';
+      child.stdout.on('data', chunk => { out += chunk; });
+      child.on('error', reject);
+      child.on('close', () => resolve(out.trim()));
+    })));
+    assert.equal(outputs.filter(out => out === 'locked').length, 1, (stale ? 'stale: ' : '') + outputs.join(' | '));
+    assert.ok(outputs.every(out => out === 'locked' || /Another process|too many processes/.test(out)), outputs.join(' | '));
+  }
 });
 
 test('only the latest launch decides how a run ended', () => {
