@@ -219,6 +219,16 @@ test('a transcript that does not replay consistently is refused', async () => {
     /does not replay consistently/);
 });
 
+test('a recorded turn that must be asked again invalidates every later recorded turn', async () => {
+  const { events } = await fullRun(['gemini', 'codex'], 1);
+  // The draft no longer validates, but the votes on it are still in the transcript: they must not be reused.
+  const broken = events.map(e => e.kind === 'draft' ? { ...e, findings: [{ claim: 'c', sources: ['S99'] }] } : e);
+  const { calls, ask } = counting();
+  await assert.rejects(debate({ topic: demoTopic, agents: ['gemini', 'codex'], rounds: 1, ask, replay: recordedTurns(broken) }),
+    /does not replay consistently: it records review turns of round 1 after the draft turn of codex in round 1 had to be asked again/);
+  assert.deepEqual(calls, ['draft/1/codex']);
+});
+
 test('validation explains exactly what to fix', () => {
   const sources = [{ id: 'S1' }];
   assert.throws(() => parseTurn('draft', '{"hypothesis":"h","findings":[{"claim":"c","sources":["S2"]}],"dissent":"d","test":"t"}', { sources }),
@@ -228,10 +238,15 @@ test('validation explains exactly what to fix', () => {
   assert.throws(() => parseTurn('review', 'Sure! Here is my review.', {}), /not valid JSON/);
   assert.throws(() => parseTurn('question', '{"questions":[{"to":"codex","question":"q"}]}', { peers: ['claude', 'codex'] }),
     /questions\[\]\.to must name each of these exactly once: claude, codex \(got codex\)/);
-  for (const url of ['http://localhost:8080/x', 'http://192.168.1.4/', 'https://user:pw@example.com/', 'file:///etc/passwd', 'http://[::1]/']) {
+  for (const url of ['http://localhost:8080/x', 'http://192.168.1.4/', 'https://user:pw@example.com/', 'file:///etc/passwd', 'http://[::1]/',
+    'https://localhost./', 'http://[::ffff:127.0.0.1]/', 'http://2130706433/', 'http://intranet/', 'http://printer.local./', 'http://[fd00::1]/',
+    'http://100.64.0.1/', 'https://example.org&commat;evil.example/']) {
     assert.throws(() => parseTurn('research', JSON.stringify({ position: 'p', uncertainty: 'u', evidence: [{ claim: 'c', title: 't', url }] }), {}),
       /public http\(s\) address|not a valid URL/, url);
   }
   const ok = parseTurn('research', '```json\n{"position":"p","uncertainty":"u","evidence":[{"claim":"c","title":"t","url":"https://example.org/a b"}]}\n```', {});
   assert.equal(ok.evidence[0].url, 'https://example.org/a%20b');
+  for (const url of ['https://xn--bcher-kva.example/', 'http://[2606:4700::1111]/', 'https://8.8.8.8/dns']) {
+    assert.doesNotThrow(() => parseTurn('research', JSON.stringify({ position: 'p', uncertainty: 'u', evidence: [{ claim: 'c', title: 't', url }] }), {}), url);
+  }
 });

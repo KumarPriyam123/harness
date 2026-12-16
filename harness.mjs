@@ -5,12 +5,12 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs, stripVTControlCharacters } from 'node:util';
 import { capture, codexSettings, liveClient, locate, names, ping, waitUntilReady } from './lib/clis.mjs';
-import { debate } from './lib/debate.mjs';
+import { MAX_ROUNDS, debate } from './lib/debate.mjs';
 import { demoClient, demoTopic } from './lib/demo.mjs';
 import { Stopped, classify, describe, firstLine, kindOf, readable } from './lib/errors.mjs';
 import { folderClient } from './lib/folder.mjs';
 import { render } from './lib/report.mjs';
-import { formatUsage, latestRun, readEvents, recordedTurns, summarize, transcriptPath, usageByAgent } from './lib/transcript.mjs';
+import { formatUsage, lastTerminal, latestRun, lockOwner, lockRun, readEvents, recordedTurns, repairTail, summarize, transcriptPath, usageByAgent } from './lib/transcript.mjs';
 
 const version = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
 const TRANSCRIPT_VERSION = 2;
@@ -59,6 +59,21 @@ function writeAtomic(file, text) {
   writeFileSync(temp, text);
   renameSync(temp, file);
 }
+// The one command that continues a run, or nothing when there is nothing left to continue.
+function nextStep(dir, { demo, outcome, maxRounds }) {
+  if (demo || outcome === 'accepted') return undefined;
+  const command = self + ' resume ' + quote(dir);
+  if (outcome !== 'round-limit') return command;
+  return maxRounds < MAX_ROUNDS ? command + ' --rounds ' + (maxRounds + 1) : undefined;
+}
+// Ctrl+C cancels the CLI calls this command started (they run in their own process group on macOS and Linux).
+function interruptible() {
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  process.once('SIGINT', cancel);
+  process.once('SIGTERM', cancel);
+  return { signal: controller.signal, done: () => { process.off('SIGINT', cancel); process.off('SIGTERM', cancel); } };
+}
 function clip(text, max = 160) {
   const line = stripVTControlCharacters(String(text ?? '')).replace(/\s+/g, ' ').trim();
   return line.length > max ? line.slice(0, max - 1) + '…' : line;
@@ -93,10 +108,7 @@ async function execute({ dir, start, launch, commands, replay, events = [] }) {
   const joined = start.joined ?? (mode === 'folder' ? agents : []);
   const log = transcriptPath(dir);
   const file = path.join(dir, 'report.md');
-  const controller = new AbortController();
-  const cancel = () => controller.abort();
-  process.once('SIGINT', cancel);
-  process.once('SIGTERM', cancel);
+  const { signal, done } = interruptible();
   const emit = message => {
     const event = { time: new Date().toISOString(), ...message };
     appendFileSync(log, JSON.stringify(event) + '\n');
@@ -106,13 +118,13 @@ async function execute({ dir, start, launch, commands, replay, events = [] }) {
   mkdirSync(path.join(dir, 'work'), { recursive: true });
   console.log((demo ? 'Scripted offline demo' : launch.kind === 'resume' ? 'Resumed research' : 'Live research') + ' | ' + dir);
   emit({ ...launch, pid: process.pid });
-  const resume = demo ? undefined : self + ' resume ' + quote(dir);
+  const resume = nextStep(dir, { demo });
   let ask = demoClient;
   if (!demo) {
     const live = Object.keys(commands).length ? liveClient(commands, {
-      cwd: path.join(dir, 'work'), timeout: launch.timeout * 1000, signal: controller.signal, schemaDir: path.join(dir, 'schemas'),
+      cwd: path.join(dir, 'work'), timeout: launch.timeout * 1000, signal, schemaDir: path.join(dir, 'schemas'),
     }) : undefined;
-    const files = joined.length ? folderClient(dir, joined, controller.signal) : undefined;
+    const files = joined.length ? folderClient(dir, joined, signal) : undefined;
     if (files) {
       rmSync(path.join(dir, 'DONE'), { force: true });
       console.log('Open this session directory in each joining app: ' + dir);
@@ -121,8 +133,8 @@ async function execute({ dir, start, launch, commands, replay, events = [] }) {
     ask = (agent, turn) => (joined.includes(agent) ? files(agent, turn) : live(agent, turn));
   }
   try {
-    const result = await debate({ topic, agents, rounds: launch.maxRounds, ask, emit, replay, signal: controller.signal, progress });
-    writeAtomic(file, render(result, { demo, resume: result.outcome === 'accepted' ? undefined : resume, usage: formatUsage(usageByAgent(events)) }));
+    const result = await debate({ topic, agents, rounds: launch.maxRounds, ask, emit, replay, signal, progress });
+    writeAtomic(file, render(result, { demo, resume: nextStep(dir, { demo, outcome: result.outcome, maxRounds: launch.maxRounds }), usage: formatUsage(usageByAgent(events)) }));
     emit({ kind: 'finish', outcome: result.outcome, rounds: result.rounds, status: result.status });
     if (joined.length) writeFileSync(path.join(dir, 'DONE'), 'Read report.md.');
     console.log('\n' + result.status + '\n' + clip(stripVTControlCharacters(result.reviewed?.draft.hypothesis ?? ''), 1200) + '\n\nReport: ' + file);
@@ -139,8 +151,7 @@ async function execute({ dir, start, launch, commands, replay, events = [] }) {
     console.error('\nStopped: ' + firstLine(error.message) + '\nReport with everything so far: ' + file + (resume ? '\nContinue later with: ' + resume : ''));
     return error.kind === 'interrupted' ? 130 : 2;
   } finally {
-    process.off('SIGINT', cancel);
-    process.off('SIGTERM', cancel);
+    done();
   }
 }
 
@@ -153,7 +164,7 @@ async function start(command, words, values) {
   const text = demo ? demoTopic : values['question-file'] ? readFileSync(values['question-file'], 'utf8').replace(/^﻿/, '') : words.join(' ');
   const topic = text.trim();
   if (!topic || topic.length > 8000) throw new Error('Supply a research question of 1 to 8,000 characters.');
-  const rounds = number(values.rounds ?? '3', '--rounds', 1, 8);
+  const rounds = number(values.rounds ?? '3', '--rounds', 1, MAX_ROUNDS);
   const timeout = number(values.timeout ?? '600', '--timeout', 1, 3600);
   const joined = folder ? agents : values.join ? agentList(values.join, 1) : [];
   if (!joined.every(agent => agents.includes(agent))) throw new Error('--join must name participants that are also in --agents.');
@@ -165,87 +176,121 @@ async function start(command, words, values) {
   const codex = commands.codex ? codexSettings() : undefined;
   const launch = { kind: 'start', version: TRANSCRIPT_VERSION, harness: version, mode, topic, agents, joined, maxRounds: rounds, timeout,
     ...(codex ? { codex: { isolatedConfig: codex.isolated, model: codex.model ?? 'default', effort: codex.effort ?? 'default' } } : {}) };
-  return execute({ dir, start: launch, launch, commands });
+  const unlock = lockRun(dir);
+  try {
+    return await execute({ dir, start: launch, launch, commands });
+  } finally {
+    unlock();
+  }
 }
 
 async function resume(words, values) {
   if (!words[0]) throw new Error('Name the run directory to resume.');
   if (values.agents || values.join) throw new Error('A resumed run keeps its participants.');
   const dir = path.resolve(words[0]);
-  const events = readEvents(dir);
-  const summary = summarize(events);
-  const start = events.find(e => e.kind === 'start');
-  if (summary.state === 'running') throw new Error('This run is still running (process ' + summary.pid + '). Follow it with status --follow.');
-  if (start.mode === 'demo') throw new Error('The demo cannot be resumed. Run it again.');
-  if (summary.outcome === 'accepted') throw new Error('The panel already accepted this run. Start a new run for a new question.');
-  const rounds = values.rounds ? number(values.rounds, '--rounds', summary.maxRounds, 8) : summary.maxRounds;
-  if (summary.outcome === 'round-limit' && rounds === summary.maxRounds) {
-    throw new Error('This run used all ' + rounds + ' round(s). Pass --rounds ' + Math.min(rounds + 1, 8) + ' (at most 8) to continue the debate.');
-  }
-  const previous = events.findLast(e => e.kind === 'start' || e.kind === 'resume');
-  const timeout = number(values.timeout ?? String(previous.timeout ?? 600), '--timeout', 1, 3600);
-  const replay = recordedTurns(events);
-  const joined = start.joined ?? (start.mode === 'folder' ? start.agents : []);
-  const left = new Set([...replay.drops.keys()].map(key => key.split('/')[2]));
-  const commands = Object.fromEntries(start.agents.filter(a => !joined.includes(a) && !left.has(a)).map(a => [a, locate(a)]));
-  if (values.wait) {
-    const hours = Number(values.wait);
-    if (!(hours > 0 && hours <= 48)) throw new Error('--wait must be a number of hours from 0 to 48.');
-    const work = mkdtempSync(path.join(os.tmpdir(), 'harness-wait-'));
-    try {
-      const probe = liveClient(commands, { cwd: work, timeout: 180_000 });
-      console.log('Waiting up to ' + hours + ' hour(s) until ' + Object.keys(commands).join(', ') + ' can answer (one short request every 15 minutes).');
-      await waitUntilReady(Object.keys(commands), agent => ping(probe, agent), { hours });
-    } finally {
-      rmSync(work, { recursive: true, force: true });
+  readEvents(dir); // a missing or unreadable transcript is reported before anything else
+  // The lock is held from here to the end, through --wait, so a second resume cannot run the same turns.
+  const unlock = lockRun(dir);
+  try {
+    const repaired = repairTail(dir);
+    if (repaired) console.error('transcript.jsonl: ' + repaired + ' (left by a process that stopped while writing).');
+    const events = readEvents(dir);
+    const summary = summarize(events);
+    const start = events.find(e => e.kind === 'start');
+    if (summary.state === 'running') throw new Error('This run is still running (process ' + summary.pid + '). Follow it with status --follow.');
+    if (start.mode === 'demo') throw new Error('The demo cannot be resumed. Run it again.');
+    if (summary.outcome === 'accepted') throw new Error('The panel already accepted this run. Start a new run for a new question.');
+    if (summary.outcome === 'round-limit' && summary.maxRounds >= MAX_ROUNDS) {
+      throw new Error('This run used the maximum of ' + MAX_ROUNDS + ' rounds. Start a new run, perhaps with a narrower question.');
     }
+    const rounds = values.rounds ? number(values.rounds, '--rounds', summary.maxRounds, MAX_ROUNDS) : summary.maxRounds;
+    if (summary.outcome === 'round-limit' && rounds === summary.maxRounds) {
+      throw new Error('This run used all ' + rounds + ' round(s). Pass --rounds ' + (rounds + 1) + ' (at most ' + MAX_ROUNDS + ') to continue the debate.');
+    }
+    const previous = events.findLast(e => e.kind === 'start' || e.kind === 'resume');
+    const timeout = number(values.timeout ?? String(previous.timeout ?? 600), '--timeout', 1, 3600);
+    const replay = recordedTurns(events);
+    const joined = start.joined ?? (start.mode === 'folder' ? start.agents : []);
+    const left = new Set([...replay.drops.keys()].map(key => key.split('/')[2]));
+    const commands = Object.fromEntries(start.agents.filter(a => !joined.includes(a) && !left.has(a)).map(a => [a, locate(a)]));
+    if (values.wait) await waitFor(Object.keys(commands), values.wait);
+    return await execute({ dir, start, launch: { kind: 'resume', harness: version, maxRounds: rounds, timeout }, commands, replay, events });
+  } finally {
+    unlock();
   }
-  return execute({ dir, start, launch: { kind: 'resume', harness: version, maxRounds: rounds, timeout }, commands, replay, events });
+}
+
+async function waitFor(agents, text) {
+  const hours = Number(text);
+  if (!(hours > 0 && hours <= 48)) throw new Error('--wait must be a number of hours from 0 to 48.');
+  if (!agents.length) return;
+  const commands = Object.fromEntries(agents.map(agent => [agent, locate(agent)]));
+  const work = mkdtempSync(path.join(os.tmpdir(), 'harness-wait-'));
+  const { signal, done } = interruptible();
+  try {
+    const probe = liveClient(commands, { cwd: work, timeout: 180_000, signal });
+    console.log('Waiting up to ' + hours + ' hour(s) until ' + agents.join(', ') + ' can answer (one short request every 15 minutes).');
+    await waitUntilReady(agents, agent => ping(probe, agent), { hours, signal });
+  } catch (error) {
+    if (signal.aborted) throw Object.assign(new Error('Interrupted while waiting. Nothing was run.'), { exitCode: 130 });
+    throw error;
+  } finally {
+    done();
+    rmSync(work, { recursive: true, force: true });
+  }
 }
 
 async function rebuild(words) {
   if (!words[0]) throw new Error('Name the run directory.');
   const dir = path.resolve(words[0]);
-  const events = readEvents(dir);
-  const summary = summarize(events);
-  if (summary.state === 'running') throw new Error('This run is still running; it writes report.md when it ends.');
-  const start = events.find(e => e.kind === 'start');
-  const demo = start.mode === 'demo';
-  const resumeCommand = demo ? undefined : self + ' resume ' + quote(dir);
-  const usage = formatUsage(usageByAgent(events));
-  const unrecorded = async () => { throw Object.assign(new Error('This turn is not in the transcript.'), { kind: 'unrecorded' }); };
-  let text;
+  readEvents(dir);
+  const unlock = lockRun(dir);
   try {
-    const result = await debate({ topic: start.topic, agents: start.agents, rounds: summary.maxRounds, ask: unrecorded, replay: recordedTurns(events) });
-    text = render(result, { demo, usage, resume: result.outcome === 'accepted' ? undefined : resumeCommand });
-  } catch (error) {
-    if (!(error instanceof Stopped)) throw error;
-    const finish = events.findLast(e => e.kind === 'finish');
-    if (finish && /^Provisional \(/.test(finish.status ?? '')) {
-      const message = finish.status.replace(/^Provisional \(round \d+ draft failed: /, '').replace(/\)$/, '');
-      text = render({ ...error.partial, outcome: 'draft-failed', failure: { round: error.round, message } }, { demo, usage, resume: resumeCommand });
-    } else {
-      const failed = events.findLast(e => e.kind === 'failed');
-      const turn = events.findLast(e => e.kind === 'turn_failed');
-      const message = readable(turn?.error ?? failed?.error ?? 'The run ended before this turn.');
-      const stop = { kind: failed?.errorKind ?? turn?.errorKind ?? classify(message), phase: failed?.phase ?? turn?.phase ?? error.phase,
-        round: failed?.round ?? turn?.round ?? error.round, agent: failed?.agent ?? turn?.from, message };
-      text = render(error.partial, { demo, stop, resume: resumeCommand, usage });
+    const events = readEvents(dir);
+    const summary = summarize(events);
+    if (summary.state === 'running') throw new Error('This run is still running; it writes report.md when it ends.');
+    const start = events.find(e => e.kind === 'start');
+    const demo = start.mode === 'demo';
+    const usage = formatUsage(usageByAgent(events));
+    const unrecorded = async () => { throw Object.assign(new Error('This turn is not in the transcript.'), { kind: 'unrecorded' }); };
+    let text;
+    try {
+      const result = await debate({ topic: start.topic, agents: start.agents, rounds: summary.maxRounds, ask: unrecorded, replay: recordedTurns(events) });
+      text = render(result, { demo, usage, resume: nextStep(dir, { demo, outcome: result.outcome, maxRounds: summary.maxRounds }) });
+    } catch (error) {
+      if (!(error instanceof Stopped)) throw error;
+      // Only the latest launch counts: a run that ended provisionally and then stopped on resume reports the stop.
+      const { finish, failed, turn } = lastTerminal(events);
+      const resume = nextStep(dir, { demo });
+      if (finish && /^Provisional \(/.test(finish.status ?? '')) {
+        const message = finish.status.replace(/^Provisional \(round \d+ draft failed: /, '').replace(/\)$/, '');
+        text = render({ ...error.partial, outcome: 'draft-failed', failure: { round: error.round, message } }, { demo, usage, resume });
+      } else {
+        const message = readable(turn?.error ?? failed?.error ?? 'The run ended before this turn.');
+        const stop = { kind: failed?.errorKind ?? turn?.errorKind ?? classify(message), phase: failed?.phase ?? turn?.phase ?? error.phase,
+          round: failed?.round ?? turn?.round ?? error.round, agent: failed?.agent ?? turn?.from, message };
+        text = render(error.partial, { demo, stop, resume, usage });
+      }
     }
+    const file = path.join(dir, 'report.md');
+    writeAtomic(file, text);
+    console.log('Wrote ' + file);
+  } finally {
+    unlock();
   }
-  const file = path.join(dir, 'report.md');
-  writeAtomic(file, text);
-  console.log('Wrote ' + file);
 }
 
 function statusLines(dir, summary) {
   const lines = ['Run       ' + dir, 'Question  ' + clip(summary.topic),
     'Panel     ' + summary.agents.join(', ') + ' (' + summary.mode + ', up to ' + summary.maxRounds + ' rounds)'];
   const where = summary.stage ? 'round ' + summary.stage.round + ', ' + summary.stage.phase + ' (' + summary.stage.participants.join(', ') + ')' : 'starting';
-  const resumeHint = ' Continue with: ' + self + ' resume ' + quote(dir);
+  const next = nextStep(dir, { demo: summary.mode === 'demo', outcome: summary.outcome, maxRounds: summary.maxRounds });
+  const resumeHint = next ? ' Continue with: ' + next : summary.outcome === 'round-limit' ? ' The run used the maximum of ' + MAX_ROUNDS + ' rounds.' : '';
   const sentence = text => clip(text, 300).replace(/[.\s]*$/, '.');
+  const owner = lockOwner(dir);
   if (summary.state === 'running') lines.push('State     running (process ' + summary.pid + '): ' + where);
-  else if (summary.state === 'finished') lines.push('State     finished: ' + sentence(summary.status) + (summary.outcome === 'accepted' ? '' : resumeHint));
+  else if (owner) lines.push('State     resuming: process ' + owner + ' holds this run (it may be waiting for the CLIs with --wait).');
+  else if (summary.state === 'finished') lines.push('State     finished: ' + sentence(summary.status) + resumeHint);
   else if (summary.state === 'stopped') lines.push('State     stopped: ' + sentence(summary.status) + resumeHint);
   else if (summary.state === 'dead') lines.push('State     ended without a final event during ' + where + '.' + resumeHint);
   else lines.push('State     failed: ' + sentence(summary.status));
@@ -281,6 +326,7 @@ async function doctor(values) {
   const major = Number(process.versions.node.split('.')[0]);
   console.log('node     ' + process.version + (major < 22 ? '  Node.js 22 or later is required.' : ''));
   const work = mkdtempSync(path.join(os.tmpdir(), 'harness-doctor-'));
+  const { signal, done } = interruptible();
   try {
     const rows = await Promise.all(agents.map(async agent => {
       let command;
@@ -291,13 +337,13 @@ async function doctor(values) {
       }
       let found;
       try {
-        found = firstLine(await capture(command, ['--version'], '', { timeout: 30_000 }), 80);
+        found = firstLine(await capture(command, ['--version'], '', { timeout: 30_000, signal }), 80);
       } catch (error) {
         return { agent, state: 'broken', detail: firstLine(error.message, 300) };
       }
       if (!call) return { agent, state: 'found', detail: found };
       try {
-        const { text, seconds } = await ping(liveClient({ [agent]: command }, { cwd: work, timeout }), agent);
+        const { text, seconds } = await ping(liveClient({ [agent]: command }, { cwd: work, timeout, signal }), agent);
         return { agent, state: 'ready', detail: found + '; answered in ' + Math.round(seconds) + ' s' + (/^OK\b/i.test(text) ? '' : ' (reply: ' + clip(text, 60) + ')') };
       } catch (error) {
         const kind = kindOf(error);
@@ -305,6 +351,11 @@ async function doctor(values) {
         return { agent, state, detail: found + '; it ' + describe(kind) + ': ' + firstLine(error.message, 300) };
       }
     }));
+    if (signal.aborted) {
+      console.error('Interrupted.');
+      process.exitCode = 130;
+      return;
+    }
     for (const row of rows) console.log(row.agent.padEnd(9) + row.state.padEnd(9) + row.detail);
     const ready = rows.filter(r => r.state === 'ready' || r.state === 'found').map(r => r.agent);
     console.log('');
@@ -317,6 +368,7 @@ async function doctor(values) {
       process.exitCode = 1;
     }
   } finally {
+    done();
     rmSync(work, { recursive: true, force: true });
   }
 }
@@ -337,4 +389,4 @@ async function main() {
   else if (['demo', 'run', 'folder'].includes(command)) process.exitCode = await start(command, words, values);
   else throw new Error('Unknown command "' + command + '".\n\n' + help);
 }
-main().catch(error => { console.error(error.message); process.exitCode = 1; });
+main().catch(error => { console.error(error.message); process.exitCode = error.exitCode ?? 1; });

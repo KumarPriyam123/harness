@@ -1,7 +1,7 @@
 // End-to-end: run harness.mjs as a process, with fake CLIs that print each provider's real output format.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -53,7 +53,8 @@ test('a blocked participant is reported plainly and the others finish the run', 
   assert.equal(result.code, 0, result.stderr);
   assert.match(result.stderr, /claude left the panel: it is not signed in or is blocked by an account or organization policy\. Continuing with gemini, codex\./);
   const report = readFileSync(path.join(runs()[0], 'report.md'), 'utf8');
-  assert.match(report, /\*\*Outcome: accepted by the panel\*\*/);
+  // The two that remained agreeing is not the whole panel agreeing.
+  assert.match(report, /\*\*Outcome: accepted by the remaining participants\*\* after \d round\(s\)\. gemini and codex voted ready on this draft; claude left the panel and did not vote/);
   assert.match(report, /- claude left the panel during independent research in round 0: it is not signed in or is blocked by an account or organization policy\. Your organization has disabled/);
   assert.match(report, /CLI calls: claude 1 call\(s\), 1 failed/);
 });
@@ -71,9 +72,21 @@ test('a run stopped by a usage limit writes a report, and resume finishes it wit
   const status = await run(['status', dir]);
   assert.match(status.stdout, /State {5}stopped: .*usage limit.* Continue with: .*resume/);
 
+  // Another live process holding the run's lock keeps a second resume out.
+  writeFileSync(path.join(dir, 'run.lock'), String(process.pid));
+  const busy = await run(['resume', dir]);
+  assert.equal(busy.code, 1);
+  assert.match(busy.stderr, /Another process \(\d+\) is working on this run/);
+  assert.match((await run(['status', dir])).stdout, /State {5}resuming: process \d+ holds this run/);
+  rmSync(path.join(dir, 'run.lock'));
+  // A process killed while writing leaves half a line; resume cuts it off instead of appending to it.
+  appendFileSync(path.join(dir, 'transcript.jsonl'), '{"time":"2026-01-01T00:00:00Z","kind":"cal');
+
   const before = calls().length;
   const resumed = await run(['resume', dir]);
   assert.equal(resumed.code, 0, resumed.stderr);
+  assert.match(resumed.stderr, /removed a half-written last line/);
+  assert.ok(!existsSync(path.join(dir, 'run.lock')));
   const again = calls().slice(before);
   // claude's opening research was already in the transcript, so it is not asked for again.
   assert.equal(again.filter(c => c.agent === 'claude' && c.phase === 'research').length, 0);
@@ -109,6 +122,7 @@ test('a run that reaches its round limit says so and can be given more rounds', 
   assert.match(report, /\*\*Outcome: not accepted; the round limit was reached\.\*\* After 1 of 1 round\(s\), gemini still voted revise and claude and codex voted ready\./);
   assert.match(report, /## Unresolved disagreements\n\n- \*\*gemini voted revise\.\*\* The draft leaves busy errors out of the outcome\. \*Open question:\* How are retries and failed attempts counted\?/);
   assert.match(report, /--rounds 2/);
+  assert.match((await run(['status', dir])).stdout, /Continue with: .*resume .* --rounds 2/);
   const same = await run(['resume', dir]);
   assert.match(same.stderr, /used all 1 round\(s\)\. Pass --rounds 2/);
   const more = await run(['resume', dir, '--rounds', '2']);

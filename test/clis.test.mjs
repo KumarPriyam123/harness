@@ -27,6 +27,12 @@ test('provider failures are classified by what the participant can do about them
   assert.equal(classify('CLI timed out after 600 seconds.'), 'timeout');
   assert.equal(classify('Run interrupted.'), 'interrupted');
   assert.equal(classify('Invalid draft response: findings must be a list'), 'other');
+  // Only clear evidence leaves a participant out: these are not account problems.
+  assert.equal(classify('Authentication service unavailable (503)'), 'transient');
+  assert.equal(classify('Disk quota exceeded'), 'other');
+  assert.equal(classify('Web fetch failed: 403 Forbidden'), 'other');
+  assert.equal(classify('unexpected status 401 Unauthorized: Missing bearer authentication'), 'auth');
+  assert.equal(classify('Incorrect API key provided (invalid_api_key)'), 'auth');
   assert.equal(retryHint("You've hit your usage limit. Upgrade to Pro or try again at Dec 6th, 2026 1:08 AM."), 'try again at Dec 6th, 2026 1:08 AM');
 });
 
@@ -58,6 +64,7 @@ test('decode reads each provider\'s final message and token usage', () => {
   assert.deepEqual(claude, { text: 'hi', usage: { input: 15, cached: 10, output: 2 } });
   assert.throws(() => decode('claude', JSON.stringify({ is_error: true, result: 'Not logged in · Please run /login' })), error => error.kind === 'auth');
   assert.throws(() => decode('gemini', 'Loaded cached credentials.'), error => error.kind === 'format');
+  assert.equal(decode('gemini', 'Loaded cached credentials.\n{"response":"fine","stats":{}}').text, 'fine');
 });
 
 test('codex runs with an isolated config, the user\'s model and effort, and an output schema', t => {
@@ -133,8 +140,20 @@ test('cancelling a call stops the CLI at once', async () => {
   assert.ok(Date.now() - started < 15_000);
 });
 
+test('a call ends when the CLI exits, even if a leftover child process keeps its output open', async () => {
+  // The CLI starts a background child that inherits stdout, prints its process ID and exits.
+  const script = "const c=require('child_process').spawn(process.execPath,['-e','setTimeout(()=>{},30000)'],{stdio:['ignore','inherit','ignore'],detached:true});" +
+    "c.unref();console.log(c.pid)";
+  const started = Date.now();
+  const out = await capture([process.execPath, '-e', script], [], '', { closeGrace: 500 });
+  assert.ok(Date.now() - started < 10_000);
+  try { process.kill(Number(out)); } catch { /* already gone */ }
+});
+
 test('HARNESS_<NAME>_BIN overrides executable discovery', () => {
   assert.deepEqual(locate('codex', { HARNESS_CODEX_BIN: fake }), [process.execPath, fake]);
+  // A relative setting is resolved now: calls run in other working directories.
+  assert.deepEqual(locate('codex', { HARNESS_CODEX_BIN: path.relative(process.cwd(), fake) }), [process.execPath, fake]);
   assert.throws(() => locate('codex', { HARNESS_CODEX_BIN: fake + '.missing' }), /missing file/);
   // A project-local install in .harness-tools is found without PATH, so only check the message without one.
   if (!existsSync(new URL('../.harness-tools', import.meta.url))) assert.throws(() => locate('gemini', { PATH: '' }), /gemini CLI was not found/);

@@ -53,8 +53,11 @@ about four turns per participant, so prefer 1 or 2 unless the user wants depth. 
   and the calls used so far. Check it every few minutes rather than continuously; `status --follow` streams events.
 - Exit code 0: `report.md` is written. Read its **Outcome** line first:
   - *accepted by the panel*: every participant voted ready on the final draft.
+  - *accepted by the remaining participants*: one participant left (sign-in, policy or usage limit) and the others
+    all voted ready. Say that it was not the full panel.
   - *not accepted; the round limit was reached*: no consensus. The "Unresolved disagreements" section lists each
-    remaining objection and open question. `H resume <dir> --rounds N` gives the panel more rounds.
+    remaining objection and open question. The report gives the `resume ... --rounds N` command for more rounds
+    (up to 8 in total).
   - *provisional*: a later draft failed; the report holds the last reviewed draft.
 - Exit code 2: the run stopped early (a sign-in or policy problem, a usage limit, a timeout, or replies that never
   matched the format). `report.md` still holds everything produced so far and says why it stopped.
