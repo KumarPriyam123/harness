@@ -246,7 +246,8 @@ test('validation explains exactly what to fix', () => {
     /questions\[\]\.to must name each of these exactly once: claude, codex \(got codex\)/);
   for (const url of ['http://localhost:8080/x', 'http://192.168.1.4/', 'https://user:pw@example.com/', 'file:///etc/passwd', 'http://[::1]/',
     'https://localhost./', 'http://[::ffff:127.0.0.1]/', 'http://2130706433/', 'http://intranet/', 'http://printer.local./', 'http://[fd00::1]/',
-    'http://100.64.0.1/', 'https://example.org&commat;evil.example/', 'http://224.0.0.1/', 'http://[ff02::1]/', 'http://255.255.255.255/']) {
+    'http://100.64.0.1/', 'https://example.org&commat;evil.example/', 'http://224.0.0.1/', 'http://[ff02::1]/', 'http://255.255.255.255/',
+    'http://198.18.0.1/', 'http://[2001:db8::1]/', 'http://203.0.113.9/']) {
     assert.throws(() => parseTurn('research', JSON.stringify({ position: 'p', uncertainty: 'u', evidence: [{ claim: 'c', title: 't', url }] }), {}),
       /public http\(s\) address|not a valid URL/, url);
   }

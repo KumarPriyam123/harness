@@ -32,6 +32,8 @@ test('provider failures are classified by what the participant can do about them
   assert.equal(classify('Disk quota exceeded'), 'other');
   assert.equal(classify('Web fetch failed: 403 Forbidden'), 'other');
   assert.equal(classify('Web fetch failed: 401 Unauthorized'), 'other');
+  assert.equal(classify('Web fetch failed: 401 Unauthorized (login required)'), 'other');
+  assert.equal(classify('HTTP 503 Service Unavailable: quota check failed'), 'transient');
   assert.equal(classify('HTTP 429: usage limit of 500 requests reached'), 'quota');
   assert.equal(classify('API Error: 500 Internal server error'), 'transient');
   assert.equal(classify('Overloaded (529 overloaded_error)'), 'transient');
