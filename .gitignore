@@ -5,5 +5,5 @@ node_modules/
 __pycache__/
 *.pyc
 
-# Harness scratch folders (transcripts and reports are kept)
-runs/*/work/
+# Research runs (transcripts and reports) belong to whoever ran them, not to this repository.
+runs/

@@ -1,0 +1,37 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: [22, 24]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Unit and end-to-end tests (fake CLIs, no network)
+        run: node --test test/*.test.mjs
+      - name: Offline demo
+        run: node harness.mjs demo --out ${{ runner.temp }}/runs
+      - name: Install from the packed package and run it
+        shell: bash
+        run: |
+          npm pack --pack-destination "$RUNNER_TEMP"
+          mkdir "$RUNNER_TEMP/install" && cd "$RUNNER_TEMP/install"
+          npm init -y > /dev/null
+          npm install "$RUNNER_TEMP"/research-harness-*.tgz
+          npx research-harness --version
+          npx research-harness demo --out runs
+          test -f node_modules/research-harness/skills/research-harness/SKILL.md

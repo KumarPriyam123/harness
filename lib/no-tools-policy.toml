@@ -1,0 +1,5 @@
+# Turns without research (questions, drafts, reviews) need no tools at all.
+[[rule]]
+toolName = "*"
+decision = "deny"
+priority = 900
