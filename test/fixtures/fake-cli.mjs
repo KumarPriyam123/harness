@@ -50,7 +50,11 @@ else if (mode === 'blocked' && agent === 'claude') {
       { type: 'item.completed', item: { id: 'i1', type: 'agent_message', text } },
       { type: 'turn.completed', usage: { input_tokens: 1200, cached_input_tokens: 1000, output_tokens: 80 } }].map(e => JSON.stringify(e)).join('\n'));
   } else if (agent === 'claude') {
-    console.log(JSON.stringify({ type: 'result', is_error: false, result: text, usage: { input_tokens: 10, cache_read_input_tokens: 900, output_tokens: 70 } }));
+    // Like the real CLI: with --json-schema the object also comes back in structured_output.
+    let structured;
+    try { structured = args.includes('--json-schema') ? JSON.parse(text) : undefined; } catch { /* not JSON */ }
+    console.log(JSON.stringify({ type: 'result', is_error: false, result: text, ...(structured ? { structured_output: structured } : {}),
+      usage: { input_tokens: 10, cache_read_input_tokens: 900, output_tokens: 70 } }));
   } else {
     console.log(JSON.stringify({ response: text, stats: { models: { 'gemini-fake': { tokens: { prompt: 950, candidates: 60, cached: 0 } } } } }));
   }

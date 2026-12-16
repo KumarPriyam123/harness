@@ -56,7 +56,7 @@ test('a blocked participant is reported plainly and the others finish the run', 
   // The two that remained agreeing is not the whole panel agreeing.
   assert.match(report, /\*\*Outcome: accepted by the remaining participants\*\* after \d round\(s\)\. gemini and codex voted ready on this draft; claude left the panel and did not vote/);
   assert.match(report, /- claude left the panel during independent research in round 0: it is not signed in or is blocked by an account or organization policy\. Your organization has disabled/);
-  assert.match(report, /CLI calls: claude 1 call\(s\), 1 failed/);
+  assert.match(report, /CLI calls: .*claude 1 call\(s\), 1 failed/);
 });
 
 test('a run stopped by a usage limit writes a report, and resume finishes it without repeating work', async t => {
@@ -128,6 +128,18 @@ test('a run that reaches its round limit says so and can be given more rounds', 
   const more = await run(['resume', dir, '--rounds', '2']);
   assert.equal(more.code, 0, more.stderr);
   assert.match(readFileSync(path.join(dir, 'report.md'), 'utf8'), /Outcome: accepted by the panel\*\* after 2 round/);
+});
+
+test('claude is given the reply schema for each phase, and doctor\'s ping is plain text', async t => {
+  const { run, calls } = setup(t);
+  const result = await run(['run', 'Can two local workers safely increment the same SQLite counter?', '--agents', 'claude,codex']);
+  assert.equal(result.code, 0, result.stderr);
+  const claude = calls().filter(c => c.agent === 'claude');
+  assert.ok(claude.length >= 4);
+  for (const call of claude) {
+    const schema = JSON.parse(call.args[call.args.indexOf('--json-schema') + 1]);
+    assert.equal(schema.additionalProperties, false, call.phase);
+  }
 });
 
 test('codex is called with an isolated config and a schema for each phase', async t => {

@@ -90,7 +90,7 @@ function show(event) {
   else if (kind === 'participant_dropped') {
     console.error('  ' + event.from + ' left the panel: it ' + describe(event.reasonKind) + '. Continuing with ' + event.remaining.join(', ') + '.');
   } else if (kind === 'call' && !event.ok && event.attempt < 3 && event.errorKind === 'format') {
-    console.error('  ' + event.from + "'s " + event.phase + ' reply was rejected (' + clip(event.error, 200) + '). Asking again.');
+    console.error('  ' + event.from + "'s " + (event.phase === 'reply' ? 'reply' : event.phase + ' reply') + ' was rejected (' + clip(event.error, 200) + '). Asking again.');
   } else if (kind === 'call' && !event.ok && event.errorKind === 'transient') {
     console.error('  ' + event.from + ' hit a network or server error (' + clip(event.error, 200) + ').');
   }

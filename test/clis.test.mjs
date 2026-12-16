@@ -70,6 +70,8 @@ test('decode reads each provider\'s final message and token usage', () => {
   assert.throws(() => decode('codex', '{"type":"turn.started"}\n{"type":"error","message":"You\'ve hit your usage limit."}'), error => error.kind === 'quota');
   const claude = decode('claude', JSON.stringify({ result: 'hi', usage: { input_tokens: 5, cache_read_input_tokens: 10, output_tokens: 2 } }));
   assert.deepEqual(claude, { text: 'hi', usage: { input: 15, cached: 10, output: 2 } });
+  // --json-schema: the validated object wins over a result text that has prose around it.
+  assert.equal(decode('claude', JSON.stringify({ result: 'Research done. {"verdict":"ready"}', structured_output: { verdict: 'ready' } })).text, '{"verdict":"ready"}');
   assert.throws(() => decode('claude', JSON.stringify({ is_error: true, result: 'Not logged in · Please run /login' })), error => error.kind === 'auth');
   assert.throws(() => decode('gemini', 'Loaded cached credentials.'), error => error.kind === 'format');
   assert.equal(decode('gemini', 'Loaded cached credentials.\n{"response":"fine","stats":{}}').text, 'fine');
@@ -93,6 +95,9 @@ test('codex runs with an isolated config, the user\'s model and effort, and an o
   const own = commandArgs('codex', { phase: 'review', web: false, env: { ...env, HARNESS_CODEX_USER_CONFIG: '1' } });
   assert.equal(own.includes('--ignore-user-config'), false);
   assert.equal(own.includes('--model'), false);
+  const claude = commandArgs('claude', { phase: 'review', web: false, schema: '{"type":"object"}', env });
+  assert.equal(claude[claude.indexOf('--json-schema') + 1], '{"type":"object"}');
+  assert.equal(commandArgs('claude', { phase: 'ping', web: false, env }).includes('--json-schema'), false);
   assert.ok(commandArgs('gemini', { web: false, env }).some(arg => arg.endsWith('no-tools-policy.toml')));
   assert.ok(commandArgs('gemini', { web: true, env }).some(arg => arg.endsWith('research-policy.toml')));
 });
