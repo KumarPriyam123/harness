@@ -42,6 +42,6 @@ limits with a built-in resume, and needs no dependencies beyond Node.js.
 
 ## Before listing (for the owner)
 
-- Choose and add a license; the repository has none yet.
+- License: MIT (`LICENSE` at the repository root; `license: MIT` in `SKILL.md`). Ship `LICENSE` in any upload zip.
 - Decide whether to publish to npm as well as installing from GitHub.
 - Run `node harness.mjs doctor` and one short live run on a clean machine with the CLIs you will advertise.

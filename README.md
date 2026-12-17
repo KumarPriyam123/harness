@@ -143,3 +143,7 @@ npm test
 ```
 
 The tests need no accounts or network: `test/fixtures/fake-cli.mjs` stands in for the three CLIs and prints their real success and failure formats, including the organization-policy, usage-limit and approval errors seen in practice. CI runs the tests, the demo and an install from the packed package on Windows, macOS and Linux with Node.js 22 and 24.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

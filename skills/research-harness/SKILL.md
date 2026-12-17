@@ -1,5 +1,6 @@
 ---
 name: research-harness
+license: MIT
 description: Put a research or planning question to a panel of coding-agent CLIs (Claude Code, Gemini CLI, Codex CLI) that research it independently on the web, question each other, draft a cited answer and peer-review it, producing a Markdown report with sources and a transcript. Use when the user wants a cross-checked, cited answer from several models, a second and third opinion on a plan, or a "debate" between Claude, Gemini and Codex. Needs Node.js 22+ and at least two of those CLIs signed in (or one, with you joining as the other).
 ---
 
