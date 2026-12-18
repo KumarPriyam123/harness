@@ -1,6 +1,15 @@
 # Research harness
 
+[![test](https://github.com/KumarPriyam123/harness/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/KumarPriyam123/harness/actions/workflows/test.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Node.js 22 or later](https://img.shields.io/badge/node-%E2%89%A522-339933)
+![No dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
+
 Run Claude Code, Gemini CLI and Codex CLI on one research question. Each researches it independently, they question each other, one drafts a cited answer and all of them review it. The local Node.js process delivers the messages, keeps the source catalog and records everything. Each CLI uses its own sign-in and model selection. There are no npm dependencies.
+
+![The offline demo: three agents research a question, question each other, draft a cited answer and vote on it](docs/demo.gif)
+
+**See a real run:** [examples/sqlite-or-postgres/report.md](examples/sqlite-or-postgres/report.md). Claude Code and Codex were asked whether a new B2B SaaS, with about 1,000 customer organizations and 50 writes per second at peak, should start on SQLite or PostgreSQL. During the questions, Claude showed that a Rails benchmark Codex had cited measured the Ruby stack rather than SQLite, and Codex withdrew it. The accepted answer is managed PostgreSQL under stated assumptions, plus the tests that would reverse it in favor of SQLite. The [transcript](examples/sqlite-or-postgres/transcript.jsonl) records every message, vote and CLI call. Gemini CLI was not signed in on that machine, so this run had two participants.
 
 ## Try the conversation
 
