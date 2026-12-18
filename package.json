@@ -1,11 +1,19 @@
 {
   "name": "research-harness",
-  "version": "1.0.0",
+  "version": "2.0.0",
+  "description": "Have Claude Code, Gemini CLI and Codex CLI research one question together: independent research, directed questions, a cited draft and peer review, saved as a transcript and a Markdown report.",
+  "license": "MIT",
   "private": true,
   "type": "module",
+  "bin": { "research-harness": "harness.mjs" },
+  "files": ["harness.mjs", "lib/", "skills/", "README.md", "LICENSE"],
   "engines": { "node": ">=22" },
+  "repository": { "type": "git", "url": "git+https://github.com/KumarPriyam123/harness.git" },
+  "keywords": ["research", "multi-agent", "debate", "claude-code", "gemini-cli", "codex", "agent-skill"],
   "scripts": {
     "start": "node harness.mjs",
-    "demo": "node harness.mjs demo"
+    "demo": "node harness.mjs demo",
+    "doctor": "node harness.mjs doctor",
+    "test": "node --test test/*.test.mjs"
   }
 }
