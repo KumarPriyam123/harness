@@ -49,7 +49,9 @@ H run --question-file question.txt --agents gemini,codex --rounds 2
 ```
 
 The first output line names the run directory. `--rounds` (1 to 8, default 3) caps the debate; each round costs
-about four turns per participant, so prefer 1 or 2 unless the user wants depth. `--timeout` is per call (default 600 s).
+about four turns per participant, so prefer 1 or 2 unless the user wants depth. For broad, decomposable topics where
+extra search quota is acceptable, `--workers 2` (or `3`, default `1`) fans out parallel Round 0 retrieval workers per
+CLI seat synthesized by an offline seat orchestrator. `--timeout` is per call (default 600 s).
 
 ## 4. Follow it and read the result
 
@@ -66,7 +68,8 @@ about four turns per participant, so prefer 1 or 2 unless the user wants depth. 
 - Exit code 2: the run stopped early (a sign-in or policy problem, a usage limit, a timeout, or replies that never
   matched the format). `report.md` still holds everything produced so far and says why it stopped.
   `H resume <dir>` continues from the transcript without repeating finished turns; `H resume <dir> --wait 6`
-  re-checks every 15 minutes for up to 6 hours until a usage limit has reset.
+  re-checks every 15 minutes for up to 6 hours until a usage limit has reset; `H resume <dir> --rejoin` brings a
+  participant that left mid-run back from the stage where it dropped once its limit resets.
 - Exit code 130: interrupted. Resume works the same way.
 - `H report <dir>` rebuilds `report.md` from `transcript.jsonl` at any time without calling a CLI.
 

@@ -1,6 +1,6 @@
 {
   "name": "research-harness",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Have Claude Code, Gemini (Gemini CLI or Antigravity CLI) and Codex CLI research one question together: independent research, directed questions, a cited draft and peer review, saved as a transcript and a Markdown report.",
   "license": "MIT",
   "private": true,

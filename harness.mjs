@@ -1,16 +1,17 @@
 #!/usr/bin/env node
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs, stripVTControlCharacters } from 'node:util';
 import { capture, codexSettings, liveClient, locate, names, ping, waitUntilReady } from './lib/clis.mjs';
-import { MAX_ROUNDS, debate } from './lib/debate.mjs';
+import { MAX_ROUNDS, MAX_WORKERS, debate } from './lib/debate.mjs';
 import { demoClient, demoTopic } from './lib/demo.mjs';
 import { Stopped, classify, describe, firstLine, kindOf, readable } from './lib/errors.mjs';
 import { folderClient } from './lib/folder.mjs';
 import { render } from './lib/report.mjs';
 import { formatUsage, lastTerminal, latestRun, lockOwner, lockRun, readEvents, recordedTurns, repairTail, summarize, transcriptPath, usageByAgent } from './lib/transcript.mjs';
+import { createVerifier } from './lib/verify.mjs';
 
 const version = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
 const TRANSCRIPT_VERSION = 2;
@@ -27,17 +28,19 @@ const self = (() => {
 const help = [
   'Research harness ' + version + ': Claude Code, Gemini (Gemini CLI or Antigravity CLI) and Codex CLI research one question together.', '',
   '  research-harness doctor [--agents claude,gemini,codex] [--no-call]',
-  '  research-harness demo',
-  '  research-harness run "question" [--agents claude,gemini,codex] [--rounds 3] [--join NAME]',
+  '  research-harness demo [--workers 1]',
+  '  research-harness run "question" [--agents claude,gemini,codex] [--rounds 3] [--workers 1] [--join NAME] [--no-verify]',
   '  research-harness run --question-file question.txt [...]',
-  '  research-harness folder "question" [--rounds 3]',
+  '  research-harness folder "question" [--rounds 3] [--no-verify]',
   '  research-harness status [run dir] [--follow]',
-  '  research-harness resume <run dir> [--rounds N] [--wait HOURS]',
+  '  research-harness resume <run dir> [--rounds N] [--wait HOURS] [--rejoin] [--no-verify]',
   '  research-harness report <run dir>',
   '', 'doctor makes a one-line request to each CLI to check sign-in, policy and quota (--no-call checks versions only).',
-  'Options: --timeout 600 (seconds per CLI call), --out runs (output directory), --join NAME (that participant',
-  'answers through files in the run directory instead of a CLI call; see JOIN.md there). Choose two or three agents.',
-  'Round limits range from 1 to 8. resume --wait HOURS re-checks unavailable CLIs every 15 minutes before resuming.',
+  'Options: --timeout 600 (seconds per CLI call), --out runs (output directory), --workers 1..3 (Round 0 retrieval workers',
+  'per CLI seat synthesized by an offline seat orchestrator; default 1), --no-verify (skip HTTP checks of cited URLs),',
+  '--join NAME (that participant answers through files in the run directory instead of a CLI call; see JOIN.md there).',
+  'Choose two or three agents. Round limits range from 1 to 8. resume --wait HOURS re-checks unavailable CLIs every 15',
+  'minutes before resuming; resume --rejoin brings a dropped participant back from the stage where it left.',
   '', 'Exit codes: 0 report written (read its Outcome line), 2 stopped early (report written; resume can continue it),',
   '130 interrupted, 1 usage or setup error. Run it with node harness.mjs from a clone, or with npx github:KumarPriyam123/harness.',
 ].join('\n');
@@ -84,13 +87,16 @@ function show(event) {
   const { kind } = event;
   if (kind === 'question' || kind === 'answer') console.log('  ' + event.from + ' -> ' + event.to + '  ' + stripVTControlCharacters(event.question || event.answer));
   else if (kind === 'review') console.log('  ' + event.from + ' voted ' + event.verdict);
+  else if (kind === 'worker') console.log('  ' + event.from + ' (' + event.worker + ' worker) reported ' + event.claims.length + ' candidate source(s).');
+  else if (kind === 'worker_failed') console.error('  ' + event.from + ' (' + event.worker + ' worker) failed. ' + firstLine(event.error));
   else if (kind === 'position') console.log('  ' + event.from + ' reported a position and ' + event.evidence.length + ' source(s).');
   else if (kind === 'draft') console.log('  ' + event.from + ' wrote a draft with ' + event.findings.length + ' cited finding(s).');
   else if (kind === 'turn_failed') console.error('  ' + event.from + ' failed during ' + event.phase + '. ' + firstLine(event.error));
   else if (kind === 'participant_dropped') {
     console.error('  ' + event.from + ' left the panel: it ' + describe(event.reasonKind) + '. Continuing with ' + event.remaining.join(', ') + '.');
   } else if (kind === 'call' && !event.ok && event.attempt < 3 && event.errorKind === 'format') {
-    console.error('  ' + event.from + "'s " + (event.phase === 'reply' ? 'reply' : event.phase + ' reply') + ' was rejected (' + clip(event.error, 200) + '). Asking again.');
+    const label = event.worker ? event.worker + ' worker' : event.phase === 'reply' ? 'reply' : event.phase + ' reply';
+    console.error('  ' + event.from + "'s " + label + ' was rejected (' + clip(event.error, 200) + '). Asking again.');
   } else if (kind === 'call' && !event.ok && event.errorKind === 'transient') {
     console.error('  ' + event.from + ' hit a network or server error (' + clip(event.error, 200) + ').');
   }
@@ -102,8 +108,9 @@ function progress(phase, round, { live, replayed }) {
 }
 
 // Runs (or continues) the debate in `dir`, writes report.md, and returns the exit code.
-async function execute({ dir, start, launch, commands, replay, events = [] }) {
+async function execute({ dir, start, launch, commands, replay, events = [], verifyUrls = false }) {
   const { mode, topic, agents } = start;
+  const workers = start.workers ?? 1;
   const demo = mode === 'demo';
   const joined = start.joined ?? (mode === 'folder' ? agents : []);
   const log = transcriptPath(dir);
@@ -132,8 +139,13 @@ async function execute({ dir, start, launch, commands, replay, events = [] }) {
     }
     ask = (agent, turn) => (joined.includes(agent) ? files(agent, turn) : live(agent, turn));
   }
+  const testHost = process.env.HARNESS_VERIFY_TEST_HOST;
+  const verify = !demo && verifyUrls ? createVerifier(testHost ? {
+    allowPrivate: true,
+    lookup: async () => [{ address: testHost, family: 4 }],
+  } : {}) : undefined;
   try {
-    const result = await debate({ topic, agents, rounds: launch.maxRounds, ask, emit, replay, signal, progress });
+    const result = await debate({ topic, agents, rounds: launch.maxRounds, workers, singleAgents: joined, verify, ask, emit, replay, signal, progress });
     writeAtomic(file, render(result, { demo, resume: nextStep(dir, { demo, outcome: result.outcome, maxRounds: launch.maxRounds }), usage: formatUsage(usageByAgent(events)) }));
     emit({ kind: 'finish', outcome: result.outcome, rounds: result.rounds, status: result.status });
     if (joined.length) writeFileSync(path.join(dir, 'DONE'), 'Read report.md.');
@@ -160,11 +172,14 @@ async function start(command, words, values) {
   const folder = command === 'folder';
   const agents = agentList(values.agents ?? names.join(','));
   if (demo && (words.length || values['question-file'] || values.join)) throw new Error('The demo uses a fixed example. Use run for your own question.');
+  if (values.rejoin || values.wait) throw new Error('--rejoin and --wait are only used with resume.');
   if (words.length && values['question-file']) throw new Error('Give the question either as text or with --question-file, not both.');
   const text = demo ? demoTopic : values['question-file'] ? readFileSync(values['question-file'], 'utf8').replace(/^﻿/, '') : words.join(' ');
   const topic = text.trim();
   if (!topic || topic.length > 8000) throw new Error('Supply a research question of 1 to 8,000 characters.');
   const rounds = number(values.rounds ?? '3', '--rounds', 1, MAX_ROUNDS);
+  const workers = number(values.workers ?? '1', '--workers', 1, MAX_WORKERS);
+  if (folder && workers > 1) throw new Error('folder sessions use one turn per seat; omit --workers or use run.');
   const timeout = number(values.timeout ?? '600', '--timeout', 1, 3600);
   const joined = folder ? agents : values.join ? agentList(values.join, 1) : [];
   if (!joined.every(agent => agents.includes(agent))) throw new Error('--join must name participants that are also in --agents.');
@@ -174,12 +189,14 @@ async function start(command, words, values) {
   const dir = mkdtempSync(path.join(base, (demo ? 'demo-' : 'research-') + new Date().toISOString().replace(/[:.]/g, '-') + '-'));
   const mode = demo ? 'demo' : folder ? 'folder' : joined.length ? 'mixed' : 'live';
   const codex = commands.codex ? codexSettings() : undefined;
+  const verifyUrls = !demo && !values['no-verify'] && process.env.HARNESS_VERIFY_URLS !== '0';
   const launch = { kind: 'start', version: TRANSCRIPT_VERSION, harness: version, mode, topic, agents, joined, maxRounds: rounds, timeout,
+    ...(workers > 1 ? { workers } : {}),
     ...(codex ? { codex: { isolatedConfig: codex.isolated, model: codex.model ?? 'default', effort: codex.effort ?? 'default' } } : {}),
     ...(commands.gemini?.cli ? { gemini: { cli: commands.gemini.cli, model: process.env.HARNESS_GEMINI_MODEL || 'default', effort: process.env.HARNESS_GEMINI_EFFORT || 'default' } } : {}) };
   const unlock = lockRun(dir, 'run');
   try {
-    return await execute({ dir, start: launch, launch, commands });
+    return await execute({ dir, start: launch, launch, commands, verifyUrls });
   } finally {
     unlock();
   }
@@ -187,7 +204,7 @@ async function start(command, words, values) {
 
 async function resume(words, values) {
   if (!words[0]) throw new Error('Name the run directory to resume.');
-  if (values.agents || values.join) throw new Error('A resumed run keeps its participants.');
+  if (values.agents || values.join || values.workers) throw new Error('A resumed run keeps its participants.');
   const dir = path.resolve(words[0]);
   readEvents(dir); // a missing or unreadable transcript is reported before anything else
   // The lock is held from here to the end, through --wait, so a second resume cannot run the same turns.
@@ -195,28 +212,41 @@ async function resume(words, values) {
   try {
     const repaired = repairTail(dir);
     if (repaired) console.error('transcript.jsonl: ' + repaired + ' (left by a process that stopped while writing).');
-    const events = readEvents(dir);
+    let events = readEvents(dir);
     const summary = summarize(events);
     const start = events.find(e => e.kind === 'start');
     if (summary.state === 'running') throw new Error('This run is still running (process ' + summary.pid + '). Follow it with status --follow.');
     if (summary.state === 'failed') throw new Error('This run ended with an error that resume cannot fix: ' + firstLine(summary.status, 300));
     if (start.mode === 'demo') throw new Error('The demo cannot be resumed. Run it again.');
-    if (summary.outcome === 'accepted') throw new Error('The panel already accepted this run. Start a new run for a new question.');
-    if (summary.outcome === 'round-limit' && summary.maxRounds >= MAX_ROUNDS) {
-      throw new Error('This run used the maximum of ' + MAX_ROUNDS + ' rounds. Start a new run, perhaps with a narrower question.');
+    const dropIndex = values.rejoin ? events.findIndex(e => e.kind === 'participant_dropped') : -1;
+    if (values.rejoin && dropIndex === -1) throw new Error('No participant left this run; run resume without --rejoin.');
+    if (!values.rejoin) {
+      if (summary.outcome === 'accepted') throw new Error('The panel already accepted this run. Start a new run for a new question.');
+      if (summary.outcome === 'round-limit' && summary.maxRounds >= MAX_ROUNDS) {
+        throw new Error('This run used the maximum of ' + MAX_ROUNDS + ' rounds. Start a new run, perhaps with a narrower question.');
+      }
     }
-    const rounds = values.rounds ? number(values.rounds, '--rounds', summary.maxRounds, MAX_ROUNDS) : summary.maxRounds;
-    if (summary.outcome === 'round-limit' && rounds === summary.maxRounds) {
+    const minRounds = values.rejoin ? Math.max(1, events[dropIndex].round || 1) : summary.maxRounds;
+    const rounds = values.rounds ? number(values.rounds, '--rounds', minRounds, MAX_ROUNDS) : Math.max(minRounds, summary.maxRounds);
+    if (!values.rejoin && summary.outcome === 'round-limit' && rounds === summary.maxRounds) {
       throw new Error('This run used all ' + rounds + ' round(s). Pass --rounds ' + (rounds + 1) + ' (at most ' + MAX_ROUNDS + ') to continue the debate.');
     }
     const previous = events.findLast(e => e.kind === 'start' || e.kind === 'resume');
     const timeout = number(values.timeout ?? String(previous.timeout ?? 600), '--timeout', 1, 3600);
-    const replay = recordedTurns(events);
     const joined = start.joined ?? (start.mode === 'folder' ? start.agents : []);
-    const left = new Set([...replay.drops.keys()].map(key => key.split('/')[2]));
+    let replay = recordedTurns(events);
+    const left = values.rejoin ? new Set() : new Set([...replay.drops.keys()].map(key => key.split('/')[2]));
     const commands = Object.fromEntries(start.agents.filter(a => !joined.includes(a) && !left.has(a)).map(a => [a, locate(a)]));
     if (values.wait) await waitFor(Object.keys(commands), values.wait);
-    return await execute({ dir, start, launch: { kind: 'resume', harness: version, maxRounds: rounds, timeout }, commands, replay, events });
+    if (values.rejoin) {
+      copyFileSync(transcriptPath(dir), path.join(dir, 'transcript.before-rejoin.jsonl'));
+      events = events.slice(0, dropIndex);
+      writeAtomic(transcriptPath(dir), events.map(e => JSON.stringify(e)).join('\n') + '\n');
+      replay = recordedTurns(events);
+    }
+    const verifyUrls = !values['no-verify'] && process.env.HARNESS_VERIFY_URLS !== '0';
+    return await execute({ dir, start, launch: { kind: 'resume', ...(values.rejoin ? { rejoin: true } : {}), harness: version, maxRounds: rounds, timeout },
+      commands, replay, events, verifyUrls });
   } finally {
     unlock();
   }
@@ -253,11 +283,13 @@ async function rebuild(words) {
     if (summary.state === 'running') throw new Error('This run is still running; it writes report.md when it ends.');
     const start = events.find(e => e.kind === 'start');
     const demo = start.mode === 'demo';
+    const joined = start.joined ?? (start.mode === 'folder' ? start.agents : []);
     const usage = formatUsage(usageByAgent(events));
     const unrecorded = async () => { throw Object.assign(new Error('This turn is not in the transcript.'), { kind: 'unrecorded' }); };
     let text;
     try {
-      const result = await debate({ topic: start.topic, agents: start.agents, rounds: summary.maxRounds, ask: unrecorded, replay: recordedTurns(events) });
+      const result = await debate({ topic: start.topic, agents: start.agents, rounds: summary.maxRounds,
+        workers: start.workers ?? 1, singleAgents: joined, ask: unrecorded, replay: recordedTurns(events) });
       text = render(result, { demo, usage, resume: nextStep(dir, { demo, outcome: result.outcome, maxRounds: summary.maxRounds }) });
     } catch (error) {
       if (!(error instanceof Stopped)) throw error;
@@ -283,8 +315,9 @@ async function rebuild(words) {
 }
 
 function statusLines(dir, summary) {
+  const workersNote = summary.workers > 1 ? ', ' + summary.workers + ' workers/seat' : '';
   const lines = ['Run       ' + dir, 'Question  ' + clip(summary.topic),
-    'Panel     ' + summary.agents.join(', ') + ' (' + summary.mode + ', up to ' + summary.maxRounds + ' rounds)'];
+    'Panel     ' + summary.agents.join(', ') + ' (' + summary.mode + workersNote + ', up to ' + summary.maxRounds + ' rounds)'];
   const where = summary.stage ? 'round ' + summary.stage.round + ', ' + summary.stage.phase + ' (' + summary.stage.participants.join(', ') + ')' : 'starting';
   const next = nextStep(dir, { demo: summary.mode === 'demo', outcome: summary.outcome, maxRounds: summary.maxRounds });
   const resumeHint = next ? ' Continue with: ' + next : summary.outcome === 'round-limit' ? ' The run used the maximum of ' + MAX_ROUNDS + ' rounds.' : '';
@@ -380,8 +413,9 @@ async function doctor(values) {
 
 async function main() {
   const { positionals, values } = parseArgs({ allowPositionals: true, options: {
-    agents: { type: 'string' }, rounds: { type: 'string' }, timeout: { type: 'string' }, out: { type: 'string', default: 'runs' },
-    join: { type: 'string' }, 'question-file': { type: 'string' }, wait: { type: 'string' }, follow: { type: 'boolean' },
+    agents: { type: 'string' }, rounds: { type: 'string' }, workers: { type: 'string' }, timeout: { type: 'string' },
+    out: { type: 'string', default: 'runs' }, join: { type: 'string' }, 'question-file': { type: 'string' },
+    wait: { type: 'string' }, follow: { type: 'boolean' }, rejoin: { type: 'boolean' }, 'no-verify': { type: 'boolean' },
     'no-call': { type: 'boolean' }, help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
   } });
   const [command, ...words] = positionals;

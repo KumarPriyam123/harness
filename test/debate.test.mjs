@@ -91,12 +91,14 @@ test('a usage limit mid-run stops with everything produced so far', async () => 
 });
 
 test('when the chair leaves during its draft, the next participant drafts', async () => {
-  const result = await debate({ topic: demoTopic, agents: three, rounds: 3, async ask(agent, turn) {
+  const { events, emit } = recorder();
+  const result = await debate({ topic: demoTopic, agents: three, rounds: 3, emit, async ask(agent, turn) {
     if (agent === 'codex' && turn.phase === 'draft') throw quota();
     return demoClient(agent, turn);
   } });
   assert.equal(result.outcome, 'accepted');
-  assert.equal(result.reviewed.by, 'claude');
+  assert.equal(events.find(e => e.kind === 'draft' && e.round === 1).from, 'claude');
+  assert.equal(result.reviewed.by, 'gemini');
   assert.deepEqual(result.active, ['claude', 'gemini']);
 });
 
@@ -256,4 +258,130 @@ test('validation explains exactly what to fix', () => {
   for (const url of ['https://xn--bcher-kva.example/', 'http://[2606:4700::1111]/', 'https://8.8.8.8/dns', 'https://192.168.example.org/', 'https://10.example/']) {
     assert.doesNotThrow(() => parseTurn('research', JSON.stringify({ position: 'p', uncertainty: 'u', evidence: [{ claim: 'c', title: 't', url }] }), {}), url);
   }
+  assert.throws(() => parseTurn('parent', '{"position":"p","uncertainty":"u","selectedEvidenceIds":["E9"]}', { candidates: [{ id: 'E1' }] }),
+    /selectedEvidenceIds cites IDs that are not in the candidate pool: E9/);
+});
+
+test('workers fan out in Round 0, an offline parent speaks for each seat, and resume replays finished workers', async () => {
+  const { events, emit } = recorder();
+  const calls = [];
+  const verify = async item => ({ status: 'fetched', quoteMatch: Boolean(item.quote), excerpt: item.claim });
+  const result = await debate({
+    topic: demoTopic, agents: ['claude', 'codex'], rounds: 2, workers: 2, verify, emit,
+    async ask(agent, turn) {
+      calls.push({ agent, phase: turn.phase, worker: turn.worker, web: turn.web });
+      if (turn.phase === 'worker') {
+        const suffix = turn.worker;
+        return JSON.stringify({
+          claims: [{ claim: agent + ' ' + suffix + ' claim', title: agent + ' ' + suffix, url: 'https://example.org/' + agent + '-' + suffix, quote: agent + ' ' + suffix + ' claim' }],
+          uncertainty: 'worker gap',
+        });
+      }
+      if (turn.phase === 'parent') {
+        assert.equal(turn.web, false);
+        assert.equal(turn.context.candidates.length, 2);
+        assert.equal(turn.context.candidates[0].check.status, 'fetched');
+        return JSON.stringify({
+          position: agent + ' synthesized position',
+          uncertainty: 'parent gap',
+          selectedEvidenceIds: turn.context.candidates.map(c => c.id),
+        });
+      }
+      return demoClient(agent, turn);
+    },
+  });
+  assert.equal(result.outcome, 'accepted');
+  assert.equal(calls.filter(c => c.phase === 'worker' && c.web === true).length, 4);
+  assert.equal(calls.filter(c => c.phase === 'parent' && c.web === false).length, 2);
+  assert.equal(result.sources.length, 4);
+  assert.deepEqual(result.sources.map(s => s.attributions[0].worker), ['primary', 'counter', 'primary', 'counter']);
+
+  // Cut after claude's primary worker finished, before claude's counter worker or parent finished: resume must not repeat primary.
+  const firstWorkerIdx = events.findIndex(e => e.kind === 'worker' && e.from === 'claude' && e.worker === 'primary');
+  const partialEvents = events.slice(0, firstWorkerIdx + 1).filter(e => !(e.kind === 'position' && e.from === 'claude'));
+  const resumedCalls = [];
+  const resumed = await debate({
+    topic: demoTopic, agents: ['claude', 'codex'], rounds: 2, workers: 2, verify,
+    replay: recordedTurns(partialEvents),
+    async ask(agent, turn) {
+      resumedCalls.push(turn.phase + '/' + agent + (turn.worker ? '/' + turn.worker : ''));
+      if (turn.phase === 'worker') {
+        return JSON.stringify({
+          claims: [{ claim: agent + ' ' + turn.worker + ' claim', title: agent + ' ' + turn.worker, url: 'https://example.org/' + agent + '-' + turn.worker, quote: agent + ' ' + turn.worker + ' claim' }],
+          uncertainty: 'worker gap',
+        });
+      }
+      if (turn.phase === 'parent') {
+        return JSON.stringify({ position: agent + ' synthesized position', uncertainty: 'parent gap', selectedEvidenceIds: turn.context.candidates.map(c => c.id) });
+      }
+      return demoClient(agent, turn);
+    },
+  });
+  assert.equal(resumed.outcome, 'accepted');
+  assert.equal(resumedCalls.includes('worker/claude/primary'), false);
+  assert.equal(resumedCalls.includes('worker/claude/counter'), true);
+});
+
+test('a failed worker degrades to the surviving worker, while a quota error cancels sibling workers at once', async () => {
+  const { events, emit } = recorder();
+  let parentMissing;
+  const degraded = await debate({
+    topic: demoTopic, agents: ['gemini', 'codex'], rounds: 2, workers: 2, emit,
+    async ask(agent, turn) {
+      if (agent === 'gemini' && turn.phase === 'worker' && turn.worker === 'counter') throw new Error('CLI timed out.');
+      if (turn.phase === 'parent' && agent === 'gemini') parentMissing = turn.context.missingWorkers;
+      return demoClient(agent, turn);
+    },
+  });
+  assert.equal(degraded.outcome, 'accepted');
+  assert.equal(events.filter(e => e.kind === 'worker_failed' && e.from === 'gemini' && e.worker === 'counter').length, 1);
+  assert.deepEqual(parentMissing, [{ role: 'counter', reason: 'CLI timed out.' }]);
+
+  let siblingCancelled = false;
+  const result = await debate({
+    topic: demoTopic, agents: three, rounds: 2, workers: 2,
+    async ask(agent, turn) {
+      if (agent === 'claude' && turn.phase === 'worker' && turn.worker === 'primary') throw quota();
+      if (agent === 'claude' && turn.phase === 'worker' && turn.worker === 'counter') {
+        await new Promise((_, reject) => turn.signal.addEventListener('abort', () => {
+          siblingCancelled = true;
+          reject(new Error('Run interrupted.'));
+        }));
+      }
+      return demoClient(agent, turn);
+    },
+  });
+  assert.equal(result.outcome, 'accepted');
+  assert.equal(siblingCancelled, true);
+  assert.deepEqual(result.dropped.map(d => d.agent), ['claude']);
+});
+
+test('the drafting chair rotates across rounds, review masks participant identities, and the claim ledger carries stable IDs', async () => {
+  const chairs = [];
+  const reviewContexts = [];
+  const questionContexts = [];
+  const result = await debate({
+    topic: demoTopic, agents: three, rounds: 3,
+    async ask(agent, turn) {
+      if (turn.phase === 'draft') chairs.push(agent);
+      if (turn.phase === 'review') {
+        reviewContexts.push(turn.context);
+        if (turn.context.round < 3 && agent === 'codex') {
+          return JSON.stringify({ verdict: 'revise', reason: 'Check C1 under contention.', nextQuestion: 'Does C1 hold under load?' });
+        }
+        return JSON.stringify({ verdict: 'ready', reason: 'Supported.', nextQuestion: '' });
+      }
+      if (turn.phase === 'question' && turn.context.round > 1) questionContexts.push(turn.context);
+      return demoClient(agent, turn);
+    },
+  });
+  assert.equal(result.outcome, 'accepted');
+  assert.deepEqual(chairs, ['codex', 'claude', 'gemini']);
+  // Review contexts must never reveal real model names in positions, source attributions or exchanges.
+  for (const ctx of reviewContexts) {
+    const serialized = JSON.stringify({ positions: ctx.positions, sources: ctx.sources, exchanges: ctx.exchanges });
+    for (const real of three) assert.doesNotMatch(serialized, new RegExp('"' + real + '"|-'+ real + '-'));
+    assert.ok(ctx.claimLedger.length > 0 && ctx.claimLedger[0].id === 'C1');
+  }
+  assert.ok(questionContexts.every(ctx => ctx.claimLedger?.[0]?.id === 'C1' && ctx.openRequests?.length === 1));
 });

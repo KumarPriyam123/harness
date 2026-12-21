@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -17,7 +18,7 @@ function setup(t) {
   const dir = mkdtempSync(path.join(tmpdir(), 'harness-test-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const env = { ...process.env, HARNESS_CLAUDE_BIN: fake('claude'), HARNESS_GEMINI_BIN: fake('gemini'), HARNESS_CODEX_BIN: fake('codex'), CODEX_HOME: dir,
-    FAKE_LOG: path.join(dir, 'calls.jsonl') };
+    FAKE_LOG: path.join(dir, 'calls.jsonl'), HARNESS_VERIFY_URLS: '0' };
   for (const key of ['FAKE_CLAUDE', 'FAKE_GEMINI', 'FAKE_CODEX', 'npm_command']) delete env[key];
   const run = (args, extra = {}) => new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [harness, ...args, '--out', path.join(dir, 'runs')], { cwd: dir, env: { ...env, ...extra }, windowsHide: true });
@@ -222,10 +223,76 @@ test('usage errors exit 1 with a clear message', async t => {
     [['run', 'q', '--join', 'gemini', '--agents', 'claude,codex'], /--join must name participants that are also in --agents/],
     [['frobnicate'], /Unknown command "frobnicate"/],
     [['resume'], /Name the run directory to resume/],
+    [['run', 'q', '--workers', '4'], /--workers must be an integer from 1 to 3/],
   ]) {
     const result = await run(args);
     assert.equal(result.code, 1, args.join(' '));
     assert.match(result.stderr, message);
   }
   assert.match((await run(['--version'])).stdout, /^\d+\.\d+\.\d+/);
+});
+
+test('--workers runs retrieval workers plus an offline parent per seat with strict schemas', async t => {
+  const { run, runs, calls } = setup(t);
+  const result = await run(['run', 'Can two local workers safely increment the same SQLite counter?', '--agents', 'claude,codex', '--workers', '2', '--rounds', '2']);
+  assert.equal(result.code, 0, result.stderr);
+  const [dir] = runs();
+  const logged = calls();
+  assert.equal(logged.filter(c => c.phase === 'worker').length, 4);
+  assert.equal(logged.filter(c => c.phase === 'parent').length, 2);
+  // Offline parent calls must have web tools disabled on both CLIs.
+  for (const c of logged.filter(x => x.phase === 'parent')) {
+    if (c.agent === 'claude') assert.equal(c.args[c.args.indexOf('--tools') + 1], '');
+    if (c.agent === 'codex') assert.ok(c.args.includes('web_search="disabled"'));
+  }
+  assert.match((await run(['status', dir])).stdout, /2 workers\/seat/);
+  assert.equal((await run(['report', dir])).code, 0);
+});
+
+test('resume --rejoin brings a dropped participant back from the stage where it left without repeating earlier work', async t => {
+  const { run, runs, calls } = setup(t);
+  // Claude hits a quota limit on its first call; gemini and codex finish the 2-seat run.
+  const first = await run(['run', 'Can two local workers safely increment the same SQLite counter?', '--rounds', '2'], { FAKE_CLAUDE: 'quota' });
+  assert.equal(first.code, 0, first.stderr);
+  const [dir] = runs();
+  assert.match(readFileSync(path.join(dir, 'report.md'), 'utf8'), /accepted by the remaining participants/);
+
+  // Once claude's limit resets, --rejoin backs up the 2-seat transcript, keeps gemini and codex's Round 0 research, and finishes with all 3.
+  const before = calls().length;
+  const rejoined = await run(['resume', dir, '--rejoin', '--rounds', '2']);
+  assert.equal(rejoined.code, 0, rejoined.stderr);
+  assert.ok(existsSync(path.join(dir, 'transcript.before-rejoin.jsonl')));
+  const after = calls().slice(before);
+  assert.equal(after.filter(c => c.agent === 'gemini' && c.phase === 'research').length, 0);
+  assert.equal(after.filter(c => c.agent === 'codex' && c.phase === 'research').length, 0);
+  assert.equal(after.filter(c => c.agent === 'claude' && c.phase === 'research').length, 1);
+  assert.match(readFileSync(path.join(dir, 'report.md'), 'utf8'), /\*\*Outcome: accepted by the panel\*\*/);
+});
+
+test('live URL verification records quote matches and dead links in the report', async t => {
+  const server = http.createServer((req, res) => {
+    if (req.url === '/isolation.html') {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end('<title>Isolation</title><p>SQLite serializes writes across connections.</p>');
+    } else {
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      res.end('missing');
+    }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const baseUrl = 'http://sqlite.org:' + server.address().port;
+
+  const { run, runs } = setup(t);
+  const result = await run(['run', 'Can two local workers safely increment the same SQLite counter?', '--agents', 'claude,codex', '--workers', '2', '--rounds', '1'], {
+    HARNESS_VERIFY_URLS: '1',
+    HARNESS_VERIFY_TEST_HOST: '127.0.0.1',
+    FAKE_URL_BASE: baseUrl,
+  });
+  assert.equal(result.code, 0, result.stderr);
+  // Stop before a draft or inspect the Round 1 report's Evidence links: both S1 (/isolation.html -> 200 quote verified)
+  // and S2 (/whentouse.html -> 404 not found) are cited in demoClient's draft findings.
+  const report = readFileSync(path.join(runs()[0], 'report.md'), 'utf8');
+  assert.match(report, /\*\(quote verified\)\*/);
+  assert.match(report, /\*\(not found: HTTP 404\)\*/);
 });

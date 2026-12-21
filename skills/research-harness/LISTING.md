@@ -13,14 +13,17 @@ limits with a built-in resume, and needs no dependencies beyond Node.js.
 
 ## What it does
 
-- Runs two or three agent CLIs through independent research, directed questions and answers, a cited draft and peer
-  review, for up to eight rounds.
-- Tracks every source with the participant and claim that introduced it; findings can only cite catalogued sources.
+- Runs two or three agent CLIs through independent research (with optional `--workers 2..3` retrieval fan-out and an
+  offline seat orchestrator), directed questions and answers, a rotating-chair cited draft and blind peer review, for
+  up to eight rounds.
+- Fetches cited public URLs with SSRF-checked HTTP requests to capture excerpts, check quotes and flag dead (`404`)
+  versus paywalled/restricted links; findings can only cite catalogued sources.
 - Writes `report.md` with an explicit outcome (accepted, not accepted at the round limit, provisional, or stopped
   early) and `transcript.jsonl` with every message, vote and CLI call.
 - Checks each CLI with a real one-line request (`doctor`) and reports sign-in, organization-policy and usage-limit
   problems plainly instead of failing mid-run.
-- Continues a stopped run from its transcript (`resume`), optionally waiting for a usage limit to reset.
+- Continues a stopped run from its transcript (`resume`), optionally waiting for a usage limit to reset (`--wait`) or
+  bringing a dropped participant back (`--rejoin`).
 - Lets an agent that is already open (including the one running the skill) take part through files (`--join`).
 - Includes an offline demo and a test suite that needs no accounts.
 

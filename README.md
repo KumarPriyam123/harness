@@ -34,7 +34,10 @@ Use Node.js 22 or later. First check which CLIs can take part. `doctor` sends ea
 ```powershell
 node harness.mjs doctor
 node harness.mjs run "When does a local SQLite database need a write queue?" --rounds 2
+node harness.mjs run "Compare MVCC and WAL contention under mixed reads and writes" --workers 2 --rounds 2
 ```
+
+With `--workers 2` (or `3`), each CLI seat fans out parallel Round 0 retrieval workers (covering primary evidence, counterexamples and replication) before an offline seat orchestrator selects up to four verified sources and represents that model in the discussion. The default is `--workers 1`.
 
 For a two-participant run, select the pair explicitly. For a long question, put it in a file.
 
@@ -51,6 +54,7 @@ node harness.mjs status                      # newest run: state, round, phase, 
 node harness.mjs status runs\research-... --follow
 node harness.mjs resume runs\research-...    # continue a stopped run without repeating finished turns
 node harness.mjs resume runs\research-... --wait 6   # first wait up to 6 h for a usage limit to reset
+node harness.mjs resume runs\research-... --rejoin   # bring a dropped participant back from the stage where it left
 node harness.mjs resume runs\research-... --rounds 4 # give a run that hit its round limit more rounds
 node harness.mjs report runs\research-...    # rebuild report.md from transcript.jsonl, no CLI calls
 ```
@@ -106,10 +110,10 @@ Codex runs with `--ignore-user-config`, so personal settings such as approval re
 
 ## How the CLIs talk
 
-1. **Research independently.** Each CLI gets the question and a different assignment covering the main explanation, competing explanations or the quality of the evidence. It can search the web and returns a position, supporting sources and uncertainty.
-2. **Ask each peer.** All participants see the same snapshot of the findings. Each asks one specific question of every other participant. With three CLIs this produces six directed questions per round.
+1. **Research independently.** Each CLI gets the question and a different assignment covering the main explanation, competing explanations or the quality of the evidence. It can search the web and returns a position, supporting sources and uncertainty. With `--workers 2` or `--workers 3`, each CLI seat first runs parallel retrieval workers with distinct search scopes, the harness checks their URLs and passages, and an offline parent orchestrator synthesizes the seat's position and acts as its sole spokesperson.
+2. **Ask each peer.** All participants see the same snapshot of the findings and a compact claim ledger (`C1`, `C2`, …). Each asks one specific question of every other participant. With three CLIs this produces six directed questions per round.
 3. **Deliver replies.** Each CLI receives an inbox containing the questions addressed to it. It can research further, answer by question ID and revise its position. The harness routes each reply back to the question's author and shares the exchange with the panel.
-4. **Draft and review.** Codex drafts a hypothesis when selected. Otherwise the first selected CLI drafts it. Every participant reviews the same draft, including its cited findings, strongest objection and proposed test.
+4. **Draft and review.** The drafting chair rotates deterministically across active participants round by round (starting with Codex when selected, otherwise the first selected CLI). Every participant reviews the same draft with participant identities masked and peer votes withheld, checking cited findings against any harness-fetched source excerpts and naming blocking claim IDs when asking for a revision.
 5. **Finish or investigate again.** A draft with cited findings is accepted when every participant votes `ready`. A `revise` vote supplies a question for the next round. At the round limit the report says that the panel did not agree and lists each remaining objection.
 
 Each turn starts a fresh CLI process. The harness sends the assignment and relevant history over standard input and reads the final reply from structured standard output. It keeps each participant's identity and the question-to-answer links itself.
@@ -148,11 +152,11 @@ Real runs stop for ordinary reasons: an account is not allowed to use a CLI head
 | A later draft still fails | The report keeps the last reviewed draft and is marked provisional. |
 | Anything else stops the run | `report.md` is written with the last reviewed draft (or every position so far), the reason, and the `resume` command. |
 
-`resume` replays the transcript: each finished turn is accepted again in its recorded order without calling a CLI, so source IDs and context stay identical, and only the missing turns are requested. A turn cut short in the middle is asked again, and a line half-written by a killed process is removed first. A participant that left the panel stays out. A transcript whose recorded turns no longer fit together (edited by hand, for example) is refused rather than replayed, so votes are never reused for a different draft. One process at a time works on a run directory (`run.lock`): a second `resume` is refused while the first is running or waiting, and `status --follow` follows a waiting resume until it finishes. A run that ended with a non-resumable error (such as an inconsistent transcript) is not resumed again.
+`resume` replays the transcript: each finished turn (including any completed Round 0 worker turns) is accepted again in its recorded order without calling a CLI, so source IDs and context stay identical, and only the missing turns are requested. A turn cut short in the middle is asked again, and a line half-written by a killed process is removed first. By default a participant that left the panel stays out; `resume --rejoin` backs up `transcript.jsonl` to `transcript.before-rejoin.jsonl`, rewinds to the stage where that participant left, and continues with the full panel once its sign-in or quota is ready. A transcript whose recorded turns no longer fit together (edited by hand, for example) is refused rather than replayed, so votes are never reused for a different draft. One process at a time works on a run directory (`run.lock`): a second `resume` is refused while the first is running or waiting, and `status --follow` follows a waiting resume until it finishes. A run that ended with a non-resumable error (such as an inconsistent transcript) is not resumed again.
 
 ## Output and limits
 
-Each run gets its own directory under `runs/` with `report.md` and `transcript.jsonl`. The report opens with the outcome: accepted by the panel, not accepted at the round limit (with the unresolved disagreements), provisional, or stopped early (with the reason and the command to continue). Individual findings link to their sources. The transcript includes the research positions, source attributions, questions, replies, draft revisions, votes, every CLI call with its duration and token usage, and any participant that left. Each source URL comes from a participant. The harness checks citation IDs and that URLs are public http(s) addresses as written (no local, private-network or credential URLs); it does not resolve DNS or fetch the pages. Assess the underlying sources when relying on a conclusion.
+Each run gets its own directory under `runs/` with `report.md` and `transcript.jsonl`. The report opens with the outcome: accepted by the panel, not accepted at the round limit (with the unresolved disagreements), provisional, or stopped early (with the reason and the command to continue). Individual findings link to their sources. The transcript includes the research positions, source attributions, questions, replies, draft revisions, votes, every CLI call with its duration and token usage, and any participant that left. Each source URL comes from a participant. During live runs, the harness checks citation IDs, validates public http(s) destinations and resolved DNS/redirect addresses against local and private networks, fetches bounded text excerpts to check verbatim quotes and expose `404` links, and keeps paywalled or bot-blocked pages in the catalog marked as restricted (`--no-verify` skips HTTP fetching). Assess the underlying sources when relying on a conclusion.
 
 `--rounds` defaults to 3 and supports 1–8. `--timeout` defaults to 600 seconds per invocation. `--out` changes the output directory. A three-participant run uses three opening model turns and ten more per round, plus any format corrections or tool calls. Each live turn uses the selected CLI account's quota. The topic, public positions and research evidence are shared with the selected providers.
 

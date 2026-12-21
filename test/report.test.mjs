@@ -75,3 +75,15 @@ test('votes are listed in panel order, whatever order they arrived in', () => {
   assert.match(text, /gemini still voted revise and claude and codex voted ready/);
   assert.match(text, /- \*\*claude \(ready\)\*\*[^\n]*\n- \*\*gemini \(revise\)\*\*[^\n]*\n- \*\*codex \(ready\)\*\*/);
 });
+
+test('source verification badges and worker provenance appear when recorded', () => {
+  const checkedSources = [
+    { id: 'S1', title: 'Live doc', url: 'https://example.org/1', check: { status: 'fetched', quoteMatch: true }, attributions: [{ agent: 'claude', worker: 'primary', claim: 'c1' }] },
+    { id: 'S2', title: 'Dead doc', url: 'https://example.org/2', check: { status: 'not_found', httpStatus: 404 }, attributions: [{ agent: 'codex', worker: 'counter', claim: 'c2' }] },
+    { id: 'S3', title: 'Paywalled', url: 'https://example.org/3', check: { status: 'restricted', httpStatus: 403 }, attributions: [{ agent: 'gemini', claim: 'c3' }] },
+  ];
+  const early = render({ ...base, sources: checkedSources, positions: {}, reviewed: null, draft: null }, { stop: { kind: 'other', phase: 'research', round: 0, message: 'stop' } });
+  assert.match(early, /\*\(quote verified\)\* \(claude\/primary: c1\)/);
+  assert.match(early, /\*\(not found: HTTP 404\)\* \(codex\/counter: c2\)/);
+  assert.match(early, /\*\(access restricted; full text unverified\)\* \(gemini: c3\)/);
+});

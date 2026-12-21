@@ -20,7 +20,8 @@ const stdin = readFileSync(0, 'utf8');
 // agy reads one stream-json user event: {"event":"user","message":{"content":"..."}}.
 const prompt = agy ? JSON.parse(stdin.split('\n')[0]).message.content : stdin;
 const shape = prompt.match(/matching this shape\. (.*)/)?.[1] ?? '';
-const phase = prompt.startsWith('Reply with exactly: OK') ? 'ping' : /"hypothesis"/.test(shape) ? 'draft' : /"verdict"/.test(shape) ? 'review' :
+const phase = prompt.startsWith('Reply with exactly: OK') ? 'ping' : /"selectedEvidenceIds"/.test(shape) ? 'parent' :
+  /"quote"/.test(shape) ? 'worker' : /"hypothesis"/.test(shape) ? 'draft' : /"verdict"/.test(shape) ? 'review' :
   /"questions"/.test(shape) ? 'question' : /"answers"/.test(shape) ? 'reply' : 'research';
 if (process.env.FAKE_LOG) appendFileSync(process.env.FAKE_LOG, JSON.stringify({ agent, args, phase, ...(agy ? { cli: 'agy' } : {}) }) + '\n');
 // agy's stream-json output: init, step updates, then one result event (also on failure, with exit code 1).
@@ -59,6 +60,7 @@ else if (agy && mode === 'blocked') {
   if (phase !== 'ping') {
     const context = JSON.parse(prompt.split('\n\n').at(-1));
     text = mode === 'garbage' ? 'I could not produce JSON this time.' : await demoClient(agent, { phase, context });
+    if (process.env.FAKE_URL_BASE) text = text.replaceAll('https://sqlite.org', process.env.FAKE_URL_BASE);
   }
   if (agy) {
     let structured;
