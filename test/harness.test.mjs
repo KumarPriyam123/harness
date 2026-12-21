@@ -171,7 +171,7 @@ test('the gemini seat can run on Antigravity CLI (agy) with its model, effort an
   for (const call of gemini) {
     assert.equal(call.cli, 'agy');
     assert.equal(call.args.includes('--dangerously-skip-permissions'), false);
-    assert.equal(call.args[call.args.indexOf('--mode') + 1], 'accept-edits');
+    assert.ok(['command(*)', 'write_file(*)'].every(rule => JSON.parse(call.args[call.args.indexOf('--settings') + 1]).permissions.deny.includes(rule)));
     assert.equal(call.args[call.args.indexOf('--model') + 1], 'gemini-4-neon-xhigh');
     assert.equal(call.args[call.args.indexOf('--effort') + 1], 'max');
     if (call.phase === 'ping') continue;

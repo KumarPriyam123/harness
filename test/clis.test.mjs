@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { agyInput, capture, commandArgs, codexSettings, decode, geminiCli, liveClient, locate, ping, waitUntilReady } from '../lib/clis.mjs';
+import { agySettings, agyInput, capture, commandArgs, codexSettings, decode, geminiCli, liveClient, locate, ping, waitUntilReady } from '../lib/clis.mjs';
 import { classify, failureDetail, readable, retryHint } from '../lib/errors.mjs';
 import { schemas } from '../lib/schemas.mjs';
 
@@ -170,7 +170,7 @@ test('HARNESS_<NAME>_BIN overrides executable discovery', () => {
   assert.deepEqual(locate('codex', { HARNESS_CODEX_BIN: path.relative(process.cwd(), fake) }), [process.execPath, fake]);
   assert.throws(() => locate('codex', { HARNESS_CODEX_BIN: fake + '.missing' }), /missing file/);
   // A project-local install in .harness-tools is found without PATH, so only check the message without one.
-  if (!existsSync(new URL('../.harness-tools', import.meta.url))) assert.throws(() => locate('gemini', { PATH: '' }), /gemini CLI was not found/);
+  if (!existsSync(new URL('../.harness-tools', import.meta.url))) assert.throws(() => locate('codex', { PATH: '' }), /codex CLI was not found/);
 });
 
 test('the gemini participant runs on Antigravity CLI when asked, or when Gemini CLI is missing', t => {
@@ -195,9 +195,26 @@ test('the gemini participant runs on Antigravity CLI when asked, or when Gemini 
   }
 });
 
-test('agy calls use stream-json over stdin, accept-edits mode, and its result event', async t => {
-  const args = commandArgs('gemini', { cli: 'agy', phase: 'draft', web: true, schemaFile: 'draft.json', env: { HARNESS_GEMINI_MODEL: 'm', HARNESS_GEMINI_EFFORT: 'xhigh' } });
-  assert.deepEqual(args, ['--input-format', 'stream-json', '--output-format', 'stream-json', '--mode', 'accept-edits', '--model', 'm', '--effort', 'xhigh', '--json-schema', 'draft.json']);
+test('agy calls deny shell commands and file edits, whatever the user allows', t => {
+  const file = path.join(temp(t), 'settings.json');
+  const denied = ['command(*)', 'write_file(*)'];
+  assert.deepEqual(agySettings(file), { agentMode: '', toolPermission: 'request-review', permissions: { allow: [], ask: [], deny: denied } });
+  writeFileSync(file, JSON.stringify({ toolPermission: 'always-proceed', agentMode: 'accept-edits', permissions: { allow: ['read_url(*)'], deny: ['mcp(*)'] } }));
+  assert.deepEqual(agySettings(file), { agentMode: '', toolPermission: 'request-review', permissions: { allow: ['read_url(*)'], ask: [], deny: ['mcp(*)', ...denied] } });
+  writeFileSync(file, 'not json');
+  assert.deepEqual(agySettings(file).permissions.deny, denied);
+  for (const web of [true, false]) {
+    const args = commandArgs('gemini', { cli: 'agy', phase: 'draft', web, env: {} });
+    const { toolPermission, permissions } = JSON.parse(args[args.indexOf('--settings') + 1]);
+    assert.equal(toolPermission, 'request-review');
+    for (const rule of denied) assert.ok(permissions.deny.includes(rule));
+    assert.equal(args.includes('--mode') || args.includes('--dangerously-skip-permissions'), false);
+  }
+});
+
+test('agy calls use stream-json over stdin, per-call settings, and its result event', async t => {
+  const args = commandArgs('gemini', { cli: 'agy', phase: 'draft', web: true, schemaFile: 'draft.json', agy: { agentMode: '' }, env: { HARNESS_GEMINI_MODEL: 'm', HARNESS_GEMINI_EFFORT: 'xhigh' } });
+  assert.deepEqual(args, ['--input-format', 'stream-json', '--output-format', 'stream-json', '--no-server', '--settings', '{"agentMode":""}', '--model', 'm', '--effort', 'xhigh', '--json-schema', 'draft.json']);
   assert.equal(args.includes('-p'), false);
   assert.deepEqual(JSON.parse(agyInput('line 1\nline "2"')), { event: 'user', message: { content: 'line 1\nline "2"' } });
   const ok = [{ event: 'init', init: {} }, { event: 'result', result: { status: 'SUCCESS', response: 'text {"verdict":"ready"}\n', structured_output: { verdict: 'ready' },

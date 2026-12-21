@@ -94,13 +94,13 @@ node harness.mjs doctor
 
 `doctor` then shows `gemini  ready  agy 1.6.1; answered in ...`, and the transcript's start event records `gemini: { cli: "agy", model, effort }`.
 
-Each turn is one fresh, headless agy conversation: the assignment goes over standard input as a single `stream-json` user message (so a long prompt never hits a command-line length limit), the reply schema is passed with `--json-schema`, and the harness reads the final `result` event. Antigravity CLI has no per-call tool list, so the harness keeps it contained another way. It runs with `--mode accept-edits` in the run's `work` folder and never passes `--dangerously-skip-permissions`. A shell command then needs an approval that a headless call cannot give, and agy soft-denies it. Reading web pages follows your `read_url` rules: by default agy asks, which in headless mode means no. To let the Gemini seat open the pages it finds during research, add a rule to `~/.gemini/antigravity-cli/settings.json`:
+Each turn is one fresh, headless agy conversation: the assignment goes over standard input as a single `stream-json` user message (so a long prompt never hits a command-line length limit), the reply schema is passed with `--json-schema`, and the harness reads the final `result` event. Antigravity CLI has no per-call tool list, so the harness keeps it contained another way. It passes `--settings` for that call only (nothing is saved), which denies shell commands (`command(*)`) and file edits (`write_file(*)`) whatever your own settings allow, and it never passes `--dangerously-skip-permissions`. Your other permission rules still apply. Reading web pages follows your `read_url` rules: by default agy asks, which in headless mode means no. To let the Gemini seat open the pages it finds during research, add a rule to `~/.gemini/antigravity-cli/settings.json`:
 
 ```json
 { "permissions": { "allow": ["read_url(*)"] } }
 ```
 
-If your settings set `toolPermission` to `always-proceed`, agy will run commands without asking, also in the harness; keep that setting off for research runs.
+A `toolPermission` of `always-proceed` in your settings does not apply in the harness: every call uses `request-review`.
 
 Codex runs with `--ignore-user-config`, so personal settings such as approval reviewers, MCP servers, profiles or hooks cannot stop a non-interactive research call. The model, reasoning effort and Windows sandbox mode from your `config.toml` are passed on explicitly. Set `HARNESS_CODEX_USER_CONFIG=1` to load your whole config instead. Codex also gets a JSON Schema for each reply (`--output-schema`), a read-only sandbox, `approval_policy="never"` and web search only on research turns.
 
