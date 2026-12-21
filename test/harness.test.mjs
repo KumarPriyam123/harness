@@ -161,6 +161,32 @@ test('codex is called with an isolated config and a schema for each phase', asyn
   assert.deepEqual(start.codex, { isolatedConfig: true, model: 'model-x', effort: 'medium' });
 });
 
+test('the gemini seat can run on Antigravity CLI (agy) with its model, effort and a schema for each phase', async t => {
+  const { run, runs, calls } = setup(t);
+  const agy = { HARNESS_GEMINI_CLI: 'agy', HARNESS_AGY_BIN: fake('agy'), HARNESS_GEMINI_MODEL: 'gemini-4-neon-xhigh', HARNESS_GEMINI_EFFORT: 'max' };
+  const result = await run(['run', 'Can two local workers safely increment the same SQLite counter?', '--agents', 'gemini,codex'], agy);
+  assert.equal(result.code, 0, result.stderr);
+  const gemini = calls().filter(c => c.agent === 'gemini');
+  assert.ok(gemini.length >= 4);
+  for (const call of gemini) {
+    assert.equal(call.cli, 'agy');
+    assert.equal(call.args.includes('--dangerously-skip-permissions'), false);
+    assert.equal(call.args[call.args.indexOf('--mode') + 1], 'accept-edits');
+    assert.equal(call.args[call.args.indexOf('--model') + 1], 'gemini-4-neon-xhigh');
+    assert.equal(call.args[call.args.indexOf('--effort') + 1], 'max');
+    if (call.phase === 'ping') continue;
+    const schema = JSON.parse(readFileSync(call.args[call.args.indexOf('--json-schema') + 1], 'utf8'));
+    assert.equal(schema.additionalProperties, false, call.phase);
+  }
+  const start = readEvents(runs()[0]).find(e => e.kind === 'start');
+  assert.deepEqual(start.gemini, { cli: 'agy', model: 'gemini-4-neon-xhigh', effort: 'max' });
+  const doctor = await run(['doctor', '--agents', 'gemini,codex'], agy);
+  assert.equal(doctor.code, 0, doctor.stdout + doctor.stderr);
+  assert.match(doctor.stdout, /gemini\s+ready\s+agy 1\.6\.1; answered in/);
+  const blocked = await run(['doctor', '--agents', 'gemini,codex'], { ...agy, FAKE_GEMINI: 'blocked' });
+  assert.match(blocked.stdout, /gemini\s+blocked\s+agy 1\.6\.1; it is not signed in .*: authentication required/);
+});
+
 test('a participant can join through files while the others run as CLIs', async t => {
   const { run, runs, dir: root } = setup(t);
   const pending = run(['run', 'Can two local workers safely increment the same SQLite counter?', '--agents', 'claude,codex', '--join', 'claude']);

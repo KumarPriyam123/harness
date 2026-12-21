@@ -4,11 +4,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { capture, commandArgs, codexSettings, decode, liveClient, locate, ping, waitUntilReady } from '../lib/clis.mjs';
+import { agyInput, capture, commandArgs, codexSettings, decode, geminiCli, liveClient, locate, ping, waitUntilReady } from '../lib/clis.mjs';
 import { classify, failureDetail, readable, retryHint } from '../lib/errors.mjs';
 import { schemas } from '../lib/schemas.mjs';
 
 const fake = fileURLToPath(new URL('./fixtures/fake-cli.mjs', import.meta.url));
+const fakeAgy = fileURLToPath(new URL('./fixtures/fake-agy.mjs', import.meta.url));
 const commands = { claude: [process.execPath, fake], gemini: [process.execPath, fake], codex: [process.execPath, fake] };
 function temp(t) {
   const dir = mkdtempSync(path.join(tmpdir(), 'clis-test-'));
@@ -170,6 +171,55 @@ test('HARNESS_<NAME>_BIN overrides executable discovery', () => {
   assert.throws(() => locate('codex', { HARNESS_CODEX_BIN: fake + '.missing' }), /missing file/);
   // A project-local install in .harness-tools is found without PATH, so only check the message without one.
   if (!existsSync(new URL('../.harness-tools', import.meta.url))) assert.throws(() => locate('gemini', { PATH: '' }), /gemini CLI was not found/);
+});
+
+test('the gemini participant runs on Antigravity CLI when asked, or when Gemini CLI is missing', t => {
+  const agy = locate('gemini', { HARNESS_GEMINI_CLI: 'agy', HARNESS_AGY_BIN: fakeAgy });
+  assert.deepEqual([...agy], [process.execPath, fakeAgy]);
+  assert.equal(agy.cli, 'agy');
+  assert.equal(locate('gemini', { HARNESS_GEMINI_BIN: fake }).cli, undefined);
+  assert.throws(() => geminiCli({ HARNESS_GEMINI_CLI: 'antigravity' }), /must be agy or gemini/);
+  assert.throws(() => locate('gemini', { HARNESS_GEMINI_CLI: 'agy', HARNESS_AGY_BIN: fakeAgy + '.missing' }), /HARNESS_AGY_BIN points to a missing file/);
+  // HARNESS_GEMINI_BIN naming an agy executable is recognised by its name.
+  const dir = temp(t);
+  const exe = path.join(dir, process.platform === 'win32' ? 'agy.exe' : 'agy');
+  writeFileSync(exe, '');
+  assert.equal(locate('gemini', { HARNESS_GEMINI_BIN: exe }).cli, 'agy');
+  // With no Gemini CLI installed, an agy on PATH takes the seat.
+  if (!existsSync(new URL('../.harness-tools', import.meta.url))) {
+    const bin = temp(t);
+    const onPath = path.join(bin, process.platform === 'win32' ? 'agy.exe' : 'agy');
+    writeFileSync(onPath, '', { mode: 0o755 });
+    assert.equal(locate('gemini', { PATH: bin }).cli, 'agy');
+    assert.throws(() => locate('gemini', { PATH: bin, HARNESS_GEMINI_CLI: 'gemini' }), /gemini CLI was not found/);
+  }
+});
+
+test('agy calls use stream-json over stdin, accept-edits mode, and its result event', async t => {
+  const args = commandArgs('gemini', { cli: 'agy', phase: 'draft', web: true, schemaFile: 'draft.json', env: { HARNESS_GEMINI_MODEL: 'm', HARNESS_GEMINI_EFFORT: 'xhigh' } });
+  assert.deepEqual(args, ['--input-format', 'stream-json', '--output-format', 'stream-json', '--mode', 'accept-edits', '--model', 'm', '--effort', 'xhigh', '--json-schema', 'draft.json']);
+  assert.equal(args.includes('-p'), false);
+  assert.deepEqual(JSON.parse(agyInput('line 1\nline "2"')), { event: 'user', message: { content: 'line 1\nline "2"' } });
+  const ok = [{ event: 'init', init: {} }, { event: 'result', result: { status: 'SUCCESS', response: 'text {"verdict":"ready"}\n', structured_output: { verdict: 'ready' },
+    usage: { input_tokens: 100, output_tokens: 9, thinking_tokens: 5, cache_read_tokens: 60, total_tokens: 109 } } }].map(e => JSON.stringify(e)).join('\n');
+  assert.deepEqual(decode('agy', 'warning: something on stdout\n' + ok), { text: '{"verdict":"ready"}', usage: { input: 100, cached: 60, output: 9 } });
+  assert.equal(decode('agy', JSON.stringify({ event: 'result', result: { status: 'SUCCESS', response: 'OK\n' } })).text, 'OK\n');
+  assert.throws(() => decode('agy', JSON.stringify({ event: 'result', result: { status: 'ERROR', error: 'authentication required' } })), error => error.kind === 'auth');
+  assert.throws(() => decode('agy', JSON.stringify({ event: 'result', result: { status: 'CANCELED' } })), /status CANCELED/);
+  assert.throws(() => decode('agy', '{"event":"init"}'), error => error.kind === 'format');
+
+  const dir = temp(t);
+  const log = path.join(dir, 'calls.jsonl');
+  const command = locate('gemini', { HARNESS_GEMINI_CLI: 'agy', HARNESS_AGY_BIN: fakeAgy });
+  const ask = liveClient({ gemini: command }, { cwd: dir, timeout: 30_000, schemaDir: path.join(dir, 'schemas'), env: { ...process.env, FAKE_LOG: log } });
+  assert.deepEqual(await ask('gemini', { phase: 'ping', prompt: 'Reply with exactly: OK', web: false }), { text: 'OK\n', usage: { input: 900, cached: 700, output: 50 } });
+  const context = { round: 1, peers: ['claude'], positions: {}, sources: [] };
+  await ask('gemini', { phase: 'question', prompt: 'x matching this shape. {"questions":[]}\n\n' + JSON.stringify(context), web: false });
+  const call = readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line)).at(-1);
+  assert.deepEqual(JSON.parse(readFileSync(call.args[call.args.indexOf('--json-schema') + 1], 'utf8')), schemas.question);
+  const failing = mode => liveClient({ gemini: command }, { cwd: dir, timeout: 30_000, env: { ...process.env, FAKE_GEMINI: mode } });
+  await assert.rejects(ping(failing('blocked'), 'gemini'), error => error.kind === 'auth' && /^CLI exited 1\. authentication required/.test(error.message));
+  await assert.rejects(ping(failing('quota'), 'gemini'), error => error.kind === 'quota' && /RESOURCE_EXHAUSTED/.test(error.message));
 });
 
 test('waiting for a usage limit re-checks only the participants that are not ready', async () => {

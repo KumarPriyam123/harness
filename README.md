@@ -5,7 +5,7 @@
 ![Node.js 22 or later](https://img.shields.io/badge/node-%E2%89%A522-339933)
 ![No dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
 
-Run Claude Code, Gemini CLI and Codex CLI on one research question. Each researches it independently, they question each other, one drafts a cited answer and all of them review it. The local Node.js process delivers the messages, keeps the source catalog and records everything. Each CLI uses its own sign-in and model selection. There are no npm dependencies.
+Run Claude Code, Gemini (through Gemini CLI or Antigravity CLI) and Codex CLI on one research question. Each researches it independently, they question each other, one drafts a cited answer and all of them review it. The local Node.js process delivers the messages, keeps the source catalog and records everything. Each CLI uses its own sign-in and model selection. There are no npm dependencies.
 
 ![The offline demo: three agents research a question, question each other, draft a cited answer and vote on it](docs/demo.gif)
 
@@ -64,7 +64,8 @@ The harness looks for a project installation in `.harness-tools/node_modules` an
 | Participant | Sign in | CLI reference |
 | --- | --- | --- |
 | Claude Code | Start `claude` and follow its sign-in prompt. | [Claude Code headless mode](https://code.claude.com/docs/en/headless) |
-| Gemini CLI | Start `gemini`, or use the project-local command below. | [Gemini CLI authentication](https://geminicli.com/docs/get-started/authentication/) |
+| Gemini, on Antigravity CLI | Start `agy` once and sign in with your Google account. | [Antigravity CLI headless mode](https://antigravity.google/docs/cli/headless/) |
+| Gemini, on Gemini CLI | Start `gemini` (API key, Vertex AI or Code Assist licence), or use the project-local command below. | [Gemini CLI authentication](https://geminicli.com/docs/get-started/authentication/) |
 | Codex CLI | Run `codex login`. | [Codex non-interactive mode](https://developers.openai.com/codex/noninteractive/) |
 
 To install Gemini CLI inside a fresh copy of this project and sign in on Windows, run the following commands. An existing project installation only needs the second command.
@@ -75,6 +76,31 @@ npm.cmd install --prefix .harness-tools @google/gemini-cli
 ```
 
 Model choice: `HARNESS_CLAUDE_MODEL`, `HARNESS_GEMINI_MODEL` or `HARNESS_CODEX_MODEL` override a CLI's default model for a run, and `HARNESS_CODEX_EFFORT` its reasoning effort.
+
+### Gemini through Antigravity CLI
+
+Since June 2026, personal Google accounts (free, AI Pro, AI Ultra) sign in to Google's [Antigravity CLI](https://antigravity.google/docs/cli/headless/) (`agy`) instead of Gemini CLI. The `gemini` participant can run on either one:
+
+- `HARNESS_GEMINI_CLI=agy` always uses Antigravity CLI, and `HARNESS_GEMINI_CLI=gemini` always uses Gemini CLI.
+- Without the setting, Gemini CLI is used when it is installed, and Antigravity CLI otherwise.
+- `agy` is found through `HARNESS_AGY_BIN`, then PATH, then the installers' folders `~/.local/bin` and `~/.gemini/bin`. `HARNESS_GEMINI_BIN` may also point at `agy` or `agy.exe` directly.
+- `HARNESS_GEMINI_MODEL` picks the model slug (list them with `agy models`, for example `gemini-4-neon-xhigh`) and `HARNESS_GEMINI_EFFORT` the reasoning effort (`low` to `max`, depending on the model). An unknown model stops the call with agy's own error instead of quietly running another one.
+
+```powershell
+$env:HARNESS_GEMINI_CLI = "agy"
+$env:HARNESS_GEMINI_MODEL = "gemini-4-neon-xhigh"
+node harness.mjs doctor
+```
+
+`doctor` then shows `gemini  ready  agy 1.6.1; answered in ...`, and the transcript's start event records `gemini: { cli: "agy", model, effort }`.
+
+Each turn is one fresh, headless agy conversation: the assignment goes over standard input as a single `stream-json` user message (so a long prompt never hits a command-line length limit), the reply schema is passed with `--json-schema`, and the harness reads the final `result` event. Antigravity CLI has no per-call tool list, so the harness keeps it contained another way. It runs with `--mode accept-edits` in the run's `work` folder and never passes `--dangerously-skip-permissions`. A shell command then needs an approval that a headless call cannot give, and agy soft-denies it. Reading web pages follows your `read_url` rules: by default agy asks, which in headless mode means no. To let the Gemini seat open the pages it finds during research, add a rule to `~/.gemini/antigravity-cli/settings.json`:
+
+```json
+{ "permissions": { "allow": ["read_url(*)"] } }
+```
+
+If your settings set `toolPermission` to `always-proceed`, agy will run commands without asking, also in the harness; keep that setting off for research runs.
 
 Codex runs with `--ignore-user-config`, so personal settings such as approval reviewers, MCP servers, profiles or hooks cannot stop a non-interactive research call. The model, reasoning effort and Windows sandbox mode from your `config.toml` are passed on explicitly. Set `HARNESS_CODEX_USER_CONFIG=1` to load your whole config instead. Codex also gets a JSON Schema for each reply (`--output-schema`), a read-only sandbox, `approval_policy="never"` and web search only on research turns.
 
@@ -151,7 +177,7 @@ Leave that terminal open and open the session directory it prints in each joinin
 npm test
 ```
 
-The tests need no accounts or network: `test/fixtures/fake-cli.mjs` stands in for the three CLIs and prints their real success and failure formats, including the organization-policy, usage-limit and approval errors seen in practice. CI runs the tests, the demo and an install from the packed package on Windows, macOS and Linux with Node.js 22 and 24.
+The tests need no accounts or network: `test/fixtures/fake-cli.mjs` stands in for the CLIs (Antigravity CLI included) and prints their real success and failure formats, including the organization-policy, usage-limit and approval errors seen in practice. CI runs the tests, the demo and an install from the packed package on Windows, macOS and Linux with Node.js 22 and 24.
 
 ## License
 
