@@ -33,6 +33,9 @@ account or organization policy), `limited` (usage limit), `missing` or `error`, 
 
 - Tell the user plainly about every `blocked` or `limited` CLI, quoting the provider's message. Never work around
   it: do not switch accounts, add API keys, or change the user's CLI settings unless the user asks you to.
+- A `blocked` gemini on Gemini CLI with a personal Google account usually means it needs Antigravity CLI: if `agy` is
+  installed and signed in, tell the user that `HARNESS_GEMINI_CLI=agy` runs the gemini seat on it (README, "Gemini
+  through Antigravity CLI"). Do not change their agy permission settings unless they ask.
 - If fewer than two are ready, you can take part yourself (section 5), or stop and tell the user what to fix.
 
 ## 3. Start the run

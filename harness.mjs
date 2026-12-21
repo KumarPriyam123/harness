@@ -25,7 +25,7 @@ const self = (() => {
 })();
 
 const help = [
-  'Research harness ' + version + ': Claude Code, Gemini CLI and Codex CLI research one question together.', '',
+  'Research harness ' + version + ': Claude Code, Gemini (Gemini CLI or Antigravity CLI) and Codex CLI research one question together.', '',
   '  research-harness doctor [--agents claude,gemini,codex] [--no-call]',
   '  research-harness demo',
   '  research-harness run "question" [--agents claude,gemini,codex] [--rounds 3] [--join NAME]',
@@ -175,7 +175,8 @@ async function start(command, words, values) {
   const mode = demo ? 'demo' : folder ? 'folder' : joined.length ? 'mixed' : 'live';
   const codex = commands.codex ? codexSettings() : undefined;
   const launch = { kind: 'start', version: TRANSCRIPT_VERSION, harness: version, mode, topic, agents, joined, maxRounds: rounds, timeout,
-    ...(codex ? { codex: { isolatedConfig: codex.isolated, model: codex.model ?? 'default', effort: codex.effort ?? 'default' } } : {}) };
+    ...(codex ? { codex: { isolatedConfig: codex.isolated, model: codex.model ?? 'default', effort: codex.effort ?? 'default' } } : {}),
+    ...(commands.gemini?.cli ? { gemini: { cli: commands.gemini.cli, model: process.env.HARNESS_GEMINI_MODEL || 'default', effort: process.env.HARNESS_GEMINI_EFFORT || 'default' } } : {}) };
   const unlock = lockRun(dir, 'run');
   try {
     return await execute({ dir, start: launch, launch, commands });
@@ -341,6 +342,7 @@ async function doctor(values) {
       let found;
       try {
         found = firstLine(await capture(command, ['--version'], '', { timeout: 30_000, signal }), 80);
+        if (command.cli && !found.toLowerCase().includes(command.cli)) found = command.cli + ' ' + found; // say which CLI serves the seat
       } catch (error) {
         return { agent, state: 'broken', detail: firstLine(error.message, 300) };
       }
