@@ -11,6 +11,8 @@ Run Claude Code, Gemini (through Gemini CLI or Antigravity CLI) and Codex CLI on
 
 **See a real run:** [examples/sqlite-or-postgres/report.md](examples/sqlite-or-postgres/report.md). Claude Code and Codex were asked whether a new B2B SaaS, with about 1,000 customer organizations and 50 writes per second at peak, should start on SQLite or PostgreSQL. During the questions, Claude showed that a Rails benchmark Codex had cited measured the Ruby stack rather than SQLite, and Codex withdrew it. The accepted answer is managed PostgreSQL under stated assumptions, plus the tests that would reverse it in favor of SQLite. The [transcript](examples/sqlite-or-postgres/transcript.jsonl) records every message, vote and CLI call. Gemini CLI was not signed in on that machine, so this run had two participants.
 
+**Prefer a ready-made skill?** [Cross-Examined Research on Agensi](https://www.agensi.io/skills/cross-examined-research) is a smaller, self-contained edition of this harness that your agent can use without a clone.
+
 ## Try the conversation
 
 From a clone, run the scripted example. It uses no network or model quota.
@@ -174,6 +176,8 @@ Leave that terminal open and open the session directory it prints in each joinin
 ## Use it as an Agent Skill
 
 [`skills/research-harness/SKILL.md`](skills/research-harness/SKILL.md) teaches an agent to check the CLIs, start a run, follow it, resume it and summarise the report honestly. Copy the `skills/research-harness` folder into your agent's skills directory (for Claude Code, `~/.claude/skills/` or a project's `.claude/skills/`). The skill runs the harness from a clone or through `npx github:KumarPriyam123/harness`.
+
+To use a skill without cloning this repository, see [Cross-Examined Research on Agensi](https://www.agensi.io/skills/cross-examined-research). It runs the same kind of debate from a single script, with fewer options than this harness.
 
 ## Development
 
